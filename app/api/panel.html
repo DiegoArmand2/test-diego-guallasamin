@@ -36,6 +36,25 @@ th{color:var(--mut);font-weight:600}td.n,th.n{text-align:right;font-variant-nume
 .res span{border-radius:8px;padding:.4rem .6rem;color:#fff;font-size:.8rem}
 code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
 .vacio{color:var(--mut);padding:.4rem 0}
+
+.tabs{background:#fff;border-bottom:1px solid var(--line);padding:0 1.5rem;display:flex;gap:.3rem;position:sticky;top:0;z-index:5}
+.tabs [role=tab]{background:none;color:var(--mut);border:0;border-bottom:3px solid transparent;border-radius:0;padding:.8rem 1rem;font-weight:600}
+.tabs [role=tab][aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri)}
+.tabs [role=tab]:hover{color:var(--pri)}
+.sub{display:flex;gap:.3rem;border-bottom:1px solid var(--line);margin:-.2rem 0 .8rem;flex-wrap:wrap}
+.sub [role=tab]{background:none;color:var(--mut);border:0;border-bottom:2px solid transparent;border-radius:0;padding:.5rem .8rem}
+.sub [role=tab][aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+.cnt{display:inline-block;min-width:1.4rem;text-align:center;background:#e9eef4;color:var(--ink);border-radius:99px;padding:0 .4rem;font-size:.75rem;margin-left:.3rem}
+.cnt.alerta{background:var(--obs);color:#fff}
+.vacia{text-align:center;color:var(--mut);padding:2rem 1rem}
+.cols{display:grid;gap:.8rem;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}.tabs{padding:0 .5rem}}
+.toolbar{display:grid;gap:.8rem;grid-template-columns:1fr 1fr auto;align-items:end}
+@media(max-width:900px){.toolbar{grid-template-columns:1fr}}
+.toolbar label{display:flex;flex-direction:column;gap:.25rem;color:var(--mut);font-size:.8rem}
+.acciones{display:flex;gap:.5rem;flex-wrap:wrap}
+pre{background:#0f1b2a;color:#d7e3f4;padding:.7rem;border-radius:8px;overflow-x:auto;font-size:.78rem;margin:.5rem 0 0}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -43,19 +62,30 @@ code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
   <h1>Conciliador de cobros Sudcorp</h1>
   <a href="/docs">API (docs)</a><a href="/resultado.csv">resultado.csv</a><a href="/salud">estado</a>
 </header>
+<nav class="tabs" role="tablist" aria-label="Partes del sistema">
+  <button role="tab" id="tab-p1" aria-controls="p1" aria-selected="true">Parte 1 · Conciliación de cobros</button>
+  <button role="tab" id="tab-p2" aria-controls="p2" aria-selected="false">Parte 2 · Avisos de pago<span class="cnt" id="n-avisos">0</span></button>
+</nav>
 <main>
 
-<section>
-  <h2><span class="tag">Parte 1</span> Conciliación de cobros</h2>
+<section id="p1" role="tabpanel" aria-labelledby="tab-p1">
   <div class="card">
-    <div class="row">
+    <div class="toolbar">
       <label>facturas.csv <input id="f-facturas" type="file" accept=".csv"></label>
       <label>pagos.csv <input id="f-pagos" type="file" accept=".csv"></label>
-      <button id="b-conciliar">Conciliar</button>
-      <button id="b-muestra" class="sec">Usar archivos de muestra</button>
-      <a id="b-csv" class="btn sec" href="/resultado.csv" download="resultado.csv">Exportar resultado.csv</a>
+      <div class="acciones">
+        <button id="b-conciliar">Conciliar</button>
+        <button id="b-muestra" class="sec">Usar muestra</button>
+        <a class="btn sec" href="/muestra/facturas.csv" download>Descargar facturas.csv</a>
+        <a class="btn sec" href="/muestra/pagos.csv" download>Descargar pagos.csv</a>
+        <a id="b-csv" class="btn sec" href="/resultado.csv" download="resultado.csv">Exportar resultado.csv</a>
+      </div>
     </div>
-    <div id="msg-conciliar"></div>
+    <div id="msg-conciliar" aria-live="polite"></div>
+  </div>
+
+  <div id="vacio-p1" class="card vacia" style="margin-top:.8rem">
+    Elija <b>facturas.csv</b> y <b>pagos.csv</b>, o pulse <b>Usar muestra</b>, para ver el resultado de la conciliación.
   </div>
 
   <div id="resultado" hidden>
@@ -64,25 +94,37 @@ code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
       <div class="card"><h2 style="margin-top:0">Facturas por estado</h2><div class="donut" id="donut"></div></div>
       <div class="card"><h2 style="margin-top:0">Totales por moneda</h2><div id="monedas"></div></div>
     </div>
-    <div class="card" style="margin-top:.8rem"><h2 style="margin-top:0">Estado de cada factura</h2>
-      <div class="wrap"><table id="t-facturas"></table></div></div>
-    <div class="grid g2" style="margin-top:.8rem">
-      <div class="card"><h2 style="margin-top:0">Pagos sin factura</h2><div class="wrap"><table id="t-sinfactura"></table></div></div>
-      <div class="card"><h2 style="margin-top:0">Filas inválidas</h2><div class="wrap"><table id="t-invalidas"></table></div></div>
+    <div class="card" style="margin-top:.8rem">
+      <div class="sub" role="tablist" aria-label="Detalle de la conciliación">
+        <button role="tab" id="st-facturas" aria-controls="sp-facturas" aria-selected="true">Estado de cada factura<span class="cnt" id="c-facturas">0</span></button>
+        <button role="tab" id="st-sinfactura" aria-controls="sp-sinfactura" aria-selected="false">Pagos sin factura<span class="cnt" id="c-sinfactura">0</span></button>
+        <button role="tab" id="st-invalidas" aria-controls="sp-invalidas" aria-selected="false">Filas inválidas<span class="cnt" id="c-invalidas">0</span></button>
+      </div>
+      <div id="sp-facturas" role="tabpanel" class="wrap"><table id="t-facturas"></table></div>
+      <div id="sp-sinfactura" role="tabpanel" class="wrap" hidden><table id="t-sinfactura"></table></div>
+      <div id="sp-invalidas" role="tabpanel" class="wrap" hidden><table id="t-invalidas"></table></div>
     </div>
   </div>
 </section>
 
-<section>
-  <h2><span class="tag">Parte 2</span> Recepción de avisos de pago</h2>
-  <div class="grid g2">
+<section id="p2" role="tabpanel" aria-labelledby="tab-p2" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:.6rem">
+    <h2 style="margin:0">Recepción de avisos de pago</h2>
+    <button id="b-avisos" class="sec">Actualizar</button>
+  </div>
+  <div class="grid g4" id="kpi-avisos"></div>
+  <div class="cols" style="margin-top:.8rem">
     <div class="card">
-      <h2 style="margin-top:0">Verificación de un aviso</h2>
+      <h2 style="margin-top:0">Avisos recibidos</h2>
+      <div class="wrap"><table id="t-avisos"></table></div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Cómo se verifica un aviso</h2>
       <div class="flujo">
         <div class="paso"><b>1. La pasarela</b> genera el aviso (JSON) y lo firma: <code>HMAC-SHA256(clave, cuerpo)</code> en hexadecimal.</div>
         <div class="paso"><b>2. POST /avisos</b> con el JSON en el cuerpo y la firma en el encabezado <code>X-Firma</code>.</div>
-        <div class="paso"><b>3. Se recalcula la firma</b> sobre los bytes exactos recibidos y se compara con <code>hmac.compare_digest</code>.
-          Si no coincide: <b>rechazado (401)</b>, sin pago ni asiento; el aviso queda guardado como auditoría.</div>
+        <div class="paso"><b>3. Firma</b>: se recalcula sobre los bytes exactos y se compara con <code>hmac.compare_digest</code>.
+          Si no coincide: <b>rechazado (401)</b>, sin pago ni asiento; el aviso queda como auditoría.</div>
         <div class="paso"><b>4. Duplicado</b>: si la transacción ya existe (aviso previo o archivo) → <b>duplicado (409)</b>.</div>
         <div class="paso"><b>5. Factura y moneda</b>: si no existe o la moneda no coincide → <b>rechazado (422)</b>; la transacción no se consume.</div>
         <div class="paso"><b>6. Se guarda</b> el pago y el aviso en una sola transacción → <b>aceptado (200)</b> con el asiento contable y el nuevo estado de la factura.</div>
@@ -92,12 +134,8 @@ code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
         <span style="background:var(--parcial)">duplicado · 409</span>
         <span style="background:var(--obs)">rechazado · 401 / 422 / 413</span>
       </div>
-    </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Avisos recibidos</h2>
-        <button id="b-avisos" class="sec">Actualizar</button></div>
-      <div class="grid g4" id="kpi-avisos" style="margin:.6rem 0"></div>
-      <div class="wrap"><table id="t-avisos"></table></div>
+      <h2 style="margin:1rem 0 0">Enviar un aviso</h2>
+      <pre id="curl"></pre>
     </div>
   </div>
 </section>
@@ -158,7 +196,12 @@ function donut(conteos) {
 }
 
 function pintar(d) {
+  $("#vacio-p1").hidden = true;
   $("#resultado").hidden = false;
+  $("#c-facturas").textContent = d.facturas.length;
+  $("#c-sinfactura").textContent = d.pagos_sin_factura.length;
+  $("#c-invalidas").textContent = d.filas_invalidas.length;
+  $("#c-invalidas").classList.toggle("alerta", d.filas_invalidas.length > 0);
   const conteos = {"Pagada": 0, "Pago parcial": 0, "Pendiente": 0, "Pago en exceso": 0, "Observada": 0};
   d.facturas.forEach(f => conteos[f.estado]++);
   const n = d.facturas.length, pct = n ? Math.round((conteos["Pagada"] / n) * 100) : 0;
@@ -213,6 +256,7 @@ async function cargarAvisos() {
   const r = await fetch("/avisos"), lista = await r.json();
   const c = {aceptado: 0, duplicado: 0, rechazado: 0};
   lista.forEach(a => c[a.resultado]++);
+  $("#n-avisos").textContent = lista.length;
   $("#kpi-avisos").replaceChildren(kpi("Aceptados", c.aceptado), kpi("Duplicados", c.duplicado), kpi("Rechazados", c.rechazado));
   tabla($("#t-avisos"), [
     {t: "Hora", v: a => new Date(a.recibido_en).toLocaleTimeString("es-EC")},
@@ -222,6 +266,28 @@ async function cargarAvisos() {
     lista, "Aún no se ha recibido ningún aviso");
 }
 $("#b-avisos").onclick = cargarAvisos;
+
+// Solapas: principales (Parte 1 / Parte 2) y de detalle. Teclas ← → para moverse entre ellas.
+function solapas(lista) {
+  const tabs = lista.map(([t, p]) => [$(t), $(p)]);
+  const abrir = (i) => tabs.forEach(([t, p], j) => {
+    t.setAttribute("aria-selected", String(i === j)); t.tabIndex = i === j ? 0 : -1; p.hidden = i !== j;
+  });
+  tabs.forEach(([t], i) => {
+    t.onclick = () => { abrir(i); if (lista[i][2]) location.hash = lista[i][2]; };
+    t.onkeydown = (e) => {
+      const d = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+      if (d) { const k = (i + d + tabs.length) % tabs.length; abrir(k); tabs[k][0].focus(); }
+    };
+  });
+  return abrir;
+}
+const abrirParte = solapas([["#tab-p1", "#p1", "parte1"], ["#tab-p2", "#p2", "parte2"]]);
+solapas([["#st-facturas", "#sp-facturas"], ["#st-sinfactura", "#sp-sinfactura"], ["#st-invalidas", "#sp-invalidas"]]);
+const desdeHash = () => abrirParte(location.hash === "#parte2" ? 1 : 0);
+desdeHash();
+window.addEventListener("hashchange", desdeHash);
+$("#curl").textContent = `curl -X POST ${location.origin}/avisos \\\n  -H "X-Firma: <hmac-sha256 hex del cuerpo>" \\\n  --data-binary @aviso.json`;
 cargarAvisos();
 </script>
 </body>
