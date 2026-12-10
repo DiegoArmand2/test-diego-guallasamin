@@ -84,3 +84,62 @@ Contenedor (Parte 3): `docker compose up --build` levanta la aplicación y Postg
 6. **Daño en contabilidad:** avisar al responsable financiero; revisar pagos, cambios de datos bancarios y facturas de las últimas horas y, si hay algo sospechoso, llamar al banco para detenerlo. Cambiar la contraseña en otros sitios donde la reutilizara.
 7. **Minutos 45–60, registrar y comunicar:** guardar el correo original con sus encabezados y la hora de cada acción; informar a la jefatura y evaluar si hay que notificar por posible exposición de datos (según las normas de cada país).
 8. **Después:** capacitar a la persona (sin culpa), reforzar MFA y acceso condicional, y revisar si el filtro de correo debió detenerlo.
+
+# Parte 5: explicación del código
+
+Los números de línea corresponden al código entregado (rama `feat/002-avisos-de-pago`). Ver el recorrido completo en la tabla de capas del [plan](../specs/002-avisos-de-pago/plan.md).
+
+## 1. Conexión del backend con la base de datos
+
+- **Librería:** `psycopg` 3 con su pool `psycopg_pool.ConnectionPool` (sin ORM; SQL parametrizado con `%s`).
+- **Dónde se configura:** la URL viene de la variable de entorno `DATABASE_URL`, leída en `app/config.py:6` (`database_url()`); en Docker la arma `docker-compose.yml` (servicio `app`, variable `DATABASE_URL`) con las credenciales de `.env`. El pool se construye en `app/infrastructure/db.py:8` (`crear_pool()`: mínimo 1 y máximo 5 conexiones, creado cerrado).
+- **Tablas** (`db/init.sql`, se aplica solo al crear el volumen de PostgreSQL, vía `docker-entrypoint-initdb.d`):
+  - `factura` (línea 4): `factura` (PK), `empresa`, `pais`, `cliente`, `moneda`, `monto NUMERIC(18,2)`, `fecha_emision`.
+  - `pago` (línea 14): `id`, `transaccion` (**UNIQUE**, `uq_pago_transaccion`), `fecha`, `referencia`, `moneda`, `monto`, `estado` (check aprobado/rechazado/reembolso), `comision`, `origen` (`csv`/`aviso`), `creado_en`; índice `ix_pago_referencia`.
+  - `conciliacion` (línea 31): `id`, `creada_en`, `resultado_csv` (último `resultado.csv`).
+  - `aviso` (línea 38): `id`, `recibido_en`, `cuerpo`, `firma`, `transaccion` (nulo si no se pudo leer), `resultado` (check aceptado/duplicado/rechazado), `motivo`, `asiento` (JSONB), `estado_factura`; índice `ix_aviso_transaccion`.
+- **Cuándo se abre y se cierra:**
+  - *El pool:* se abre al arrancar la aplicación, en `ciclo_de_vida()` (`app/api/main.py:29`, `pool.open(wait=True)` en la línea 32) y se cierra al apagarla (`pool.close()` en la línea 38).
+  - *Cada conexión:* se toma del pool por operación con `with self._pool.connection() as conexion` (`app/infrastructure/repositorio.py:22,40,46` y `repositorio_avisos.py:89,93`) y se devuelve al salir del bloque. Ese bloque es una **transacción**: confirma (`COMMIT`) si termina bien y revierte (`ROLLBACK`) si hay una excepción.
+- **Los dominios no conocen la base:** `app/domain` y `app/application` no importan `psycopg`; hablan con el puerto `SesionAvisos` (`app/application/recibir_aviso.py:40`) que implementa `SesionPostgres` (`repositorio_avisos.py:17`).
+
+## 2. Recorrido de un aviso de pago
+
+1. **Llega la petición:** `POST /avisos` → `recibir()` en `app/api/main.py:162`. Lee los bytes crudos con `_leer_limitado()` (línea 152; corta al superar `MAX_AVISO_BYTES`) y el encabezado `X-Firma`. No se usa un modelo Pydantic: re-serializaría el JSON y cambiaría los bytes firmados.
+2. **Se delega** a `recibir_aviso()` (`app/application/recibir_aviso.py:125`) en un hilo (`run_in_threadpool`) para no bloquear el servidor mientras espera a la base.
+3. **Tamaño** (línea 134): si supera el máximo → rechazado (413), guardado truncado.
+4. **Firma — dónde se calcula y se compara:** `firma_valida()` en `app/domain/firma.py:11`. Calcula `HMAC-SHA256(clave, cuerpo)` en hexadecimal con `calcular_firma()` (línea 7; la clave sale de `WEBHOOK_SECRET`, `app/config.py:10`) y la compara con la recibida usando `hmac.compare_digest` sobre bytes (tiempo constante). Si no coincide (o falta, o no es hex): se guarda el aviso como `rechazado` y se responde **401**, sin abrir `pago` ni `factura` (líneas 142–145).
+5. **Contenido:** `parsear_aviso()` (`app/domain/aviso.py`) valida el JSON, campos obligatorios, moneda, estado y monto (con `Decimal`). Si falla → rechazado, **422** (líneas 146–151).
+6. **Transacción de base de datos:** `with abrir_sesion() as sesion` → `_procesar()` (línea 89):
+   1. `pago_existe(transaccion)`: si ya hay un pago (de un aviso anterior **o del CSV**) → `_duplicado()` → **409**.
+   2. `factura_bloqueada(referencia)` (`SELECT … FOR UPDATE`): si no existe o la moneda no coincide → rechazado **422** (la transacción no se consume).
+   3. `insertar_pago()` con `INSERT … ON CONFLICT (transaccion) DO NOTHING RETURNING id`: si no inserta, otro aviso idéntico ganó la carrera → duplicado.
+   4. Estado nuevo: `conciliar([factura], pagos_de(referencia))` (línea 101) con las reglas de la Parte 1; asiento: `generar_asiento()` (`app/domain/asiento.py`).
+   5. `guardar_aviso()` con el resultado, el asiento y el estado.
+7. **Se confirma** la transacción al salir del `with`: pago y aviso quedan guardados juntos o ninguno de los dos. La respuesta la arma `_respuesta_aviso()` (`main.py:133`): 200 aceptado (con asiento y estado), 409 duplicado, 401/413/422 rechazado.
+8. **Reinicio:** la idempotencia vive en la restricción `uq_pago_transaccion` de la base, no en memoria; por eso sobrevive a reiniciar.
+
+## 3. Estado de una factura
+
+- **Función:** `estado_factura(monto, cobrado, motivos)` en `app/domain/conciliacion.py:38`, llamada desde `_resultado_factura()` (línea 91) para cada factura.
+- **Cálculo de `cobrado`** (`_aplicar_pago`, línea 75): suma los pagos `aprobado` de la **misma moneda**; los `reembolso` restan su valor absoluto; los `rechazado` no cuentan; un pago en otra moneda no se aplica y agrega un motivo. Las transacciones repetidas se descartan antes en `deduplicar_pagos()` (línea 21).
+- **Decisión** (orden de prioridad):
+  1. Si hay **algún motivo** (moneda distinta, factura repetida, monto de factura inválido, reembolsos mayores a lo cobrado, transacción repetida con datos distintos) → **Observada** (los motivos se muestran).
+  2. `cobrado > monto` → **Pago en exceso**.
+  3. `cobrado == monto` → **Pagada**.
+  4. `0 < cobrado < monto` → **Pago parcial**.
+  5. En otro caso (`cobrado == 0`) → **Pendiente**.
+- El saldo es `max(0, monto − cobrado)`. Los montos son `Decimal`, no `float`, para que la comparación de igualdad sea exacta.
+- La misma función se usa en la conciliación por archivo y en los avisos, por lo que ambos caminos dan el mismo estado.
+
+## 4. Uso de IA
+
+- **Herramienta:** Claude Code (modelo Sonnet 5.5) en el editor. Se usó para: estructura Spec Kit (spec → plan → tareas → implementación), el dominio y la API de las Partes 1 y 2, las pruebas, el Docker Compose y el borrador de las respuestas de las Partes 3 y 4.
+- **Qué se corrigió o cambió de lo generado:**
+  - **Reglas heredadas del SAE:** se importaron las reglas y skills de otro proyecto; se descartó lo específico de ese proyecto (PoC, documentos entregados, servidor de pruebas) y se retiró del skill `speckit-plan` una exigencia que no existe aquí.
+  - **Aviso 3 del enunciado:** se comprobó con HMAC que su firma corresponde a `monto 760000` (el cuerpo trae `76000`); se decidió que debe ser **rechazado**.
+  - **«No registrar nada»:** se resolvió la contradicción del enunciado (punto 1 frente al punto 4): sin efecto de negocio, pero el rechazo queda como auditoría; se corrigieron tres reglas del repositorio que decían lo contrario.
+  - **Pruebas:** dos errores de las propias pruebas generadas (número de línea esperado y un override de dependencias en otra instancia de FastAPI) se corrigieron en la prueba, no en el código.
+  - **Base:** se quitó un `CHECK (monto > 0)` de `factura` porque el dominio debe poder representar una factura con monto inválido y marcarla *Observada*.
+  - **Entorno:** los puertos 8000 y 55432 estaban ocupados en la máquina de desarrollo; se hizo configurable `APP_PORT` y no se publica el puerto de la base.
+  - **Revisión:** se ejecutaron las pruebas (102, incluida concurrencia con la base real) y se verificó con `curl` en Docker; lo que no se verificó está en «Pendiente conocido» del README.

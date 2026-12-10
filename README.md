@@ -30,7 +30,7 @@ Pruebas: `pip install -e ".[dev]" && pytest` (la de integración usa `TEST_DATAB
 | 2 Avisos (webhook) | Hecha: firma HMAC, duplicados en la base, asiento, registro de cada aviso |
 | 3 Infraestructura | Hecha: Docker Compose y respuestas en [docs/respuestas.md](docs/respuestas.md) |
 | 4 Soporte | Hecha: respuestas en [docs/respuestas.md](docs/respuestas.md) |
-| 5 Explicación del código | Pendiente |
+| 5 Explicación del código | Hecha: en [docs/respuestas.md](docs/respuestas.md) (archivo y función reales) |
 
 ### Parte 2: avisos de pago
 
@@ -78,7 +78,7 @@ Supuestos de la Parte 2:
 
 ## Herramientas de IA
 
-Claude Code (Sonnet 5.5): estructura Spec Kit, implementación y pruebas de la Parte 1. (Se ampliará al cerrar el proyecto.)
+Claude Code (Sonnet 5.5): estructura Spec Kit, implementación y pruebas de las Partes 1 y 2, Docker y borrador de las Partes 3 y 4. Qué se corrigió de lo generado: ver Parte 5, punto 4, en [docs/respuestas.md](docs/respuestas.md).
 
 ## Pendiente conocido
 
