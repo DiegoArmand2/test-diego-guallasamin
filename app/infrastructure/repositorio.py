@@ -1,8 +1,11 @@
 """Acceso a datos (consultas parametrizadas); cada operación toma una conexión del pool."""
 
+from collections.abc import Iterable
+from decimal import Decimal
+
 from psycopg_pool import ConnectionPool
 
-from app.domain.modelos import Resultado
+from app.domain.modelos import EstadoPago, Pago, Resultado
 
 
 class RepositorioPostgres:
@@ -45,3 +48,16 @@ class RepositorioPostgres:
     def comprobar(self) -> None:
         with self._pool.connection() as conexion:
             conexion.execute("SELECT 1")
+
+    def pagos_de_avisos(self, referencias: Iterable[str]) -> list[Pago]:
+        """Pagos aceptados por aviso para esas facturas (una consulta, sin ciclos)."""
+        with self._pool.connection() as conexion:
+            filas = conexion.execute(
+                "SELECT transaccion, fecha, referencia, moneda, monto, estado, comision"
+                " FROM pago WHERE origen = 'aviso' AND referencia = ANY(%s) ORDER BY id",
+                (list(referencias),),
+            ).fetchall()
+        return [
+            Pago(t, f, r, m, Decimal(mo), EstadoPago(e), Decimal(c))
+            for t, f, r, m, mo, e, c in filas
+        ]
