@@ -12,3 +12,9 @@ Campos: `facturas` (archivo CSV), `pagos` (archivo CSV).
 
 ## CLI
 `python -m app.cli conciliar <facturas.csv> <pagos.csv> -o resultado.csv` — imprime resumen por moneda; código de salida 0 aunque haya filas inválidas (se listan), 2 si faltan columnas.
+
+## `POST /conciliar/muestra`
+Concilia los CSV de muestra del servidor (`SAMPLES_DIR`, por defecto `samples/`); misma respuesta que `POST /conciliar`. 404 si no hay archivos.
+
+## `GET /` (panel)
+Página HTML con el panel de conciliación y de avisos (`app/api/panel.html`).

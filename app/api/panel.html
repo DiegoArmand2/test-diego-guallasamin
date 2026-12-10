@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conciliador Sudcorp</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#1d2733;--mut:#68758a;--line:#e3e8ef;--pri:#0f6b5c;
+--pagada:#1a9e6b;--parcial:#e0a100;--pendiente:#6b7a90;--exceso:#7b4fd1;--obs:#d64545}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+header{background:var(--pri);color:#fff;padding:.9rem 1.5rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+header h1{font-size:1.1rem;margin:0;flex:1}header a{color:#cfeee7;text-decoration:none;font-size:.85rem}
+main{max-width:1180px;margin:0 auto;padding:1rem}
+section{margin-bottom:1.6rem}h2{font-size:1rem;margin:.2rem 0 .7rem;display:flex;gap:.6rem;align-items:center}
+.tag{font-size:.7rem;background:#d9f3ea;color:#0b5a49;border-radius:99px;padding:.1rem .6rem;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem}
+.grid{display:grid;gap:.8rem}.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.kpi small{color:var(--mut);display:block}.kpi b{font-size:1.6rem}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+button,.btn{background:var(--pri);color:#fff;border:0;border-radius:7px;padding:.5rem .9rem;cursor:pointer;font:inherit;text-decoration:none}
+button.sec,.btn.sec{background:#fff;color:var(--pri);border:1px solid var(--pri)}
+input[type=file]{font:inherit}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto}
+.badge{display:inline-block;border-radius:99px;padding:.05rem .6rem;color:#fff;font-size:.75rem;white-space:nowrap}
+.leyenda{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem}.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.4rem}
+.donut{display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap}
+.bar{height:.7rem;background:#e9eef4;border-radius:99px;overflow:hidden;margin:.3rem 0}.bar i{display:block;height:100%;background:var(--pagada)}
+.msg{padding:.6rem .8rem;border-radius:8px;margin:.6rem 0}.err{background:#fde8e8;color:#8a1f1f}.ok{background:#e3f6ee;color:#0b5a49}
+.flujo{display:flex;flex-direction:column;gap:.4rem;font-size:.85rem}
+.paso{border:1px solid var(--line);border-radius:8px;padding:.5rem .7rem;background:#fafcff}
+.paso b{color:var(--pri)}.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.4rem;margin-top:.3rem}
+.res span{border-radius:8px;padding:.4rem .6rem;color:#fff;font-size:.8rem}
+code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
+.vacio{color:var(--mut);padding:.4rem 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Conciliador de cobros Sudcorp</h1>
+  <a href="/docs">API (docs)</a><a href="/resultado.csv">resultado.csv</a><a href="/salud">estado</a>
+</header>
+<main>
+
+<section>
+  <h2><span class="tag">Parte 1</span> Conciliación de cobros</h2>
+  <div class="card">
+    <div class="row">
+      <label>facturas.csv <input id="f-facturas" type="file" accept=".csv"></label>
+      <label>pagos.csv <input id="f-pagos" type="file" accept=".csv"></label>
+      <button id="b-conciliar">Conciliar</button>
+      <button id="b-muestra" class="sec">Usar archivos de muestra</button>
+      <a id="b-csv" class="btn sec" href="/resultado.csv" download="resultado.csv">Exportar resultado.csv</a>
+    </div>
+    <div id="msg-conciliar"></div>
+  </div>
+
+  <div id="resultado" hidden>
+    <div class="grid g4" id="kpis" style="margin-top:.8rem"></div>
+    <div class="grid g2" style="margin-top:.8rem">
+      <div class="card"><h2 style="margin-top:0">Facturas por estado</h2><div class="donut" id="donut"></div></div>
+      <div class="card"><h2 style="margin-top:0">Totales por moneda</h2><div id="monedas"></div></div>
+    </div>
+    <div class="card" style="margin-top:.8rem"><h2 style="margin-top:0">Estado de cada factura</h2>
+      <div class="wrap"><table id="t-facturas"></table></div></div>
+    <div class="grid g2" style="margin-top:.8rem">
+      <div class="card"><h2 style="margin-top:0">Pagos sin factura</h2><div class="wrap"><table id="t-sinfactura"></table></div></div>
+      <div class="card"><h2 style="margin-top:0">Filas inválidas</h2><div class="wrap"><table id="t-invalidas"></table></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="tag">Parte 2</span> Recepción de avisos de pago</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h2 style="margin-top:0">Verificación de un aviso</h2>
+      <div class="flujo">
+        <div class="paso"><b>1. La pasarela</b> genera el aviso (JSON) y lo firma: <code>HMAC-SHA256(clave, cuerpo)</code> en hexadecimal.</div>
+        <div class="paso"><b>2. POST /avisos</b> con el JSON en el cuerpo y la firma en el encabezado <code>X-Firma</code>.</div>
+        <div class="paso"><b>3. Se recalcula la firma</b> sobre los bytes exactos recibidos y se compara con <code>hmac.compare_digest</code>.
+          Si no coincide: <b>rechazado (401)</b>, sin pago ni asiento; el aviso queda guardado como auditoría.</div>
+        <div class="paso"><b>4. Duplicado</b>: si la transacción ya existe (aviso previo o archivo) → <b>duplicado (409)</b>.</div>
+        <div class="paso"><b>5. Factura y moneda</b>: si no existe o la moneda no coincide → <b>rechazado (422)</b>; la transacción no se consume.</div>
+        <div class="paso"><b>6. Se guarda</b> el pago y el aviso en una sola transacción → <b>aceptado (200)</b> con el asiento contable y el nuevo estado de la factura.</div>
+      </div>
+      <div class="res">
+        <span style="background:var(--pagada)">aceptado · 200</span>
+        <span style="background:var(--parcial)">duplicado · 409</span>
+        <span style="background:var(--obs)">rechazado · 401 / 422 / 413</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Avisos recibidos</h2>
+        <button id="b-avisos" class="sec">Actualizar</button></div>
+      <div class="grid g4" id="kpi-avisos" style="margin:.6rem 0"></div>
+      <div class="wrap"><table id="t-avisos"></table></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+const COLORES = {"Pagada":"var(--pagada)","Pago parcial":"var(--parcial)","Pendiente":"var(--pendiente)",
+  "Pago en exceso":"var(--exceso)","Observada":"var(--obs)",
+  "aceptado":"var(--pagada)","duplicado":"var(--parcial)","rechazado":"var(--obs)"};
+const $ = (s) => document.querySelector(s);
+
+// Todo el texto que viene de los archivos o de la base entra con textContent (nunca innerHTML).
+function el(tag, props = {}, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "style") e.setAttribute("style", v);
+    else if (k === "class") e.className = v;
+    else e[k] = v;
+  }
+  for (const h of hijos) e.append(h instanceof Node ? h : document.createTextNode(h ?? ""));
+  return e;
+}
+const badge = (txt) => el("span", {class: "badge", style: `background:${COLORES[txt] || "#888"}`}, txt);
+const num = (v) => Number(v).toLocaleString("es-EC", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+function tabla(t, cols, filas, vacio) {
+  t.replaceChildren();
+  if (!filas.length) { t.append(el("caption", {class: "vacio"}, vacio)); return; }
+  t.append(el("thead", {}, el("tr", {}, ...cols.map(c => el("th", {class: c.n ? "n" : ""}, c.t)))));
+  t.append(el("tbody", {}, ...filas.map(f => el("tr", {}, ...cols.map(c => {
+    const v = c.v(f);
+    return el("td", {class: c.n ? "n" : ""}, v instanceof Node ? v : (v ?? ""));
+  })))));
+}
+
+function kpi(titulo, valor) { return el("div", {class: "card kpi"}, el("small", {}, titulo), el("b", {}, String(valor))); }
+
+function donut(conteos) {
+  const total = Object.values(conteos).reduce((a, b) => a + b, 0);
+  const NS = "http://www.w3.org/2000/svg", R = 52, C = 2 * Math.PI * R;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 140 140"); svg.setAttribute("width", "150");
+  let acum = 0;
+  for (const [estado, n] of Object.entries(conteos)) {
+    if (!n) continue;
+    const c = document.createElementNS(NS, "circle");
+    for (const [k, v] of Object.entries({cx: 70, cy: 70, r: R, fill: "none", "stroke-width": 20,
+      stroke: COLORES[estado] || "#888", "stroke-dasharray": `${(n / total) * C} ${C}`,
+      "stroke-dashoffset": -acum, transform: "rotate(-90 70 70)"})) c.setAttribute(k, v);
+    svg.append(c); acum += (n / total) * C;
+  }
+  const tx = document.createElementNS(NS, "text");
+  tx.setAttribute("x", 70); tx.setAttribute("y", 76); tx.setAttribute("text-anchor", "middle");
+  tx.setAttribute("font-size", "20"); tx.textContent = total; svg.append(tx);
+  const ley = el("div", {class: "leyenda"}, ...Object.entries(conteos).map(([e, n]) =>
+    el("div", {}, el("span", {class: "dot", style: `background:${COLORES[e]}`}), `${e}: ${n}`)));
+  $("#donut").replaceChildren(svg, ley);
+}
+
+function pintar(d) {
+  $("#resultado").hidden = false;
+  const conteos = {"Pagada": 0, "Pago parcial": 0, "Pendiente": 0, "Pago en exceso": 0, "Observada": 0};
+  d.facturas.forEach(f => conteos[f.estado]++);
+  const n = d.facturas.length, pct = n ? Math.round((conteos["Pagada"] / n) * 100) : 0;
+  $("#kpis").replaceChildren(kpi("Facturas", n), kpi("Pagadas", `${conteos["Pagada"]} (${pct}%)`),
+    kpi("Con observación", conteos["Observada"]), kpi("Pagos sin factura", d.pagos_sin_factura.length),
+    kpi("Filas inválidas", d.filas_invalidas.length));
+  donut(conteos);
+  $("#monedas").replaceChildren(...Object.entries(d.totales).map(([m, t]) => {
+    const cobr = Number(t.cobrado), sal = Number(t.saldo), tot = cobr + sal;
+    return el("div", {style: "margin-bottom:.8rem"}, el("b", {}, m),
+      el("div", {class: "bar"}, el("i", {style: `width:${tot ? (cobr / tot) * 100 : 0}%`})),
+      el("div", {class: "row", style: "justify-content:space-between"},
+        el("span", {}, "Cobrado ", el("b", {}, num(t.cobrado))),
+        el("span", {}, "Comisiones ", el("b", {}, num(t.comisiones))),
+        el("span", {}, "Saldo pendiente ", el("b", {}, num(t.saldo)))));
+  }));
+  tabla($("#t-facturas"), [
+    {t: "Factura", v: f => f.factura}, {t: "Cliente", v: f => f.cliente}, {t: "Mon.", v: f => f.moneda},
+    {t: "Monto", n: 1, v: f => num(f.monto)}, {t: "Cobrado", n: 1, v: f => num(f.cobrado)},
+    {t: "Saldo", n: 1, v: f => num(f.saldo)}, {t: "Comisión", n: 1, v: f => num(f.comisiones)},
+    {t: "Estado", v: f => badge(f.estado)}, {t: "Motivo", v: f => f.motivos.join("; ")}], d.facturas, "Sin facturas");
+  tabla($("#t-sinfactura"), [{t: "Transacción", v: p => p.transaccion}, {t: "Referencia", v: p => p.referencia},
+    {t: "Mon.", v: p => p.moneda}, {t: "Monto", n: 1, v: p => num(p.monto)}], d.pagos_sin_factura, "Todos los pagos tienen factura");
+  tabla($("#t-invalidas"), [{t: "Archivo", v: f => f.archivo}, {t: "Línea", n: 1, v: f => f.linea},
+    {t: "Motivo", v: f => f.motivo}], d.filas_invalidas, "Sin filas inválidas");
+}
+
+function mensaje(texto, error) { $("#msg-conciliar").replaceChildren(el("div", {class: "msg " + (error ? "err" : "ok")}, texto)); }
+
+async function enviar(url, opciones) {
+  mensaje("Conciliando…", false);
+  try {
+    const r = await fetch(url, opciones), d = await r.json();
+    if (!r.ok) { mensaje(d.detalle || d.detail || "Error al conciliar", true); return; }
+    mensaje("Conciliación lista. Puede exportar resultado.csv.", false); pintar(d); cargarAvisos();
+  } catch (e) { mensaje("No se pudo conectar con el servidor.", true); }
+}
+
+$("#b-conciliar").onclick = () => {
+  const f = $("#f-facturas").files[0], p = $("#f-pagos").files[0];
+  if (!f || !p) { mensaje("Elija facturas.csv y pagos.csv.", true); return; }
+  const fd = new FormData(); fd.append("facturas", f); fd.append("pagos", p);
+  enviar("/conciliar", {method: "POST", body: fd});
+};
+$("#b-muestra").onclick = () => enviar("/conciliar/muestra", {method: "POST"});
+
+function asientoTxt(a) {
+  return a ? a.lineas.map(l => `${l.cuenta}: debe ${l.debe} / haber ${l.haber}`).join(" · ") : "";
+}
+
+async function cargarAvisos() {
+  const r = await fetch("/avisos"), lista = await r.json();
+  const c = {aceptado: 0, duplicado: 0, rechazado: 0};
+  lista.forEach(a => c[a.resultado]++);
+  $("#kpi-avisos").replaceChildren(kpi("Aceptados", c.aceptado), kpi("Duplicados", c.duplicado), kpi("Rechazados", c.rechazado));
+  tabla($("#t-avisos"), [
+    {t: "Hora", v: a => new Date(a.recibido_en).toLocaleTimeString("es-EC")},
+    {t: "Transacción", v: a => a.transaccion || "—"}, {t: "Resultado", v: a => badge(a.resultado)},
+    {t: "Detalle", v: a => a.resultado === "aceptado"
+        ? `Factura: ${a.estado_factura}. ${asientoTxt(a.asiento) || "Sin asiento"}` : (a.motivo || "")}],
+    lista, "Aún no se ha recibido ningún aviso");
+}
+$("#b-avisos").onclick = cargarAvisos;
+cargarAvisos();
+</script>
+</body>
+</html>

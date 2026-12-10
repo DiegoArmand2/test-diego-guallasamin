@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from pathlib import Path
 from typing import Annotated, Protocol
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
@@ -12,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from app.application.conciliar import conciliar_archivos
 from app.application.exportar import dinero, exportar_csv
 from app.application.recibir_aviso import Cuentas, recibir_aviso
-from app.config import cuenta_debe, cuenta_haber, max_aviso_bytes, webhook_secret
+from app.config import cuenta_debe, cuenta_haber, max_aviso_bytes, samples_dir, webhook_secret
 from app.domain.lectura import ColumnasFaltantes
 from app.domain.modelos import CausaRechazo, Pago, RespuestaAviso, Resultado, ResultadoAviso
 from app.infrastructure.db import crear_pool
@@ -61,6 +62,8 @@ def _json(resultado: Resultado) -> dict:
         "facturas": [
             {
                 "factura": r.factura.factura,
+                "empresa": r.factura.empresa,
+                "cliente": r.factura.cliente,
                 "moneda": r.factura.moneda,
                 "estado": r.estado.value,
                 "motivos": list(r.motivos),
@@ -92,33 +95,21 @@ def _json(resultado: Resultado) -> dict:
     }
 
 
-PAGINA_INICIO = """<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Conciliador Sudcorp</title>
-<style>
-body{font-family:system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem}
-code{background:#eee;padding:.1rem .3rem}
-form{border:1px solid #ccc;padding:1rem;margin:1rem 0}
-</style>
-</head><body>
-<h1>Conciliador de cobros Sudcorp</h1>
-<form action="/conciliar" method="post" enctype="multipart/form-data">
-<h2>Conciliar</h2>
-<p><label>facturas.csv <input type="file" name="facturas" accept=".csv" required></label></p>
-<p><label>pagos.csv <input type="file" name="pagos" accept=".csv" required></label></p>
-<button>Conciliar</button>
-<small>(responde en JSON; luego baje el CSV)</small></form>
-<ul>
-<li><a href="/resultado.csv">Descargar resultado.csv</a> (última conciliación)</li>
-<li><a href="/avisos">Avisos recibidos</a>
-(los envía la pasarela con <code>POST /avisos</code>)</li>
-<li><a href="/docs">Documentación de la API</a></li>
-<li><a href="/salud">Estado del servicio</a></li>
-</ul></body></html>"""
+PAGINA_INICIO = (Path(__file__).parent / "panel.html").read_text(encoding="utf-8")
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def inicio():
     return PAGINA_INICIO
+
+
+def _conciliar_y_guardar(facturas_csv: bytes, pagos_csv: bytes, repo: Repositorio):
+    try:
+        resultado = conciliar_archivos(facturas_csv, pagos_csv, repo.pagos_de_avisos)
+    except ColumnasFaltantes as error:
+        return JSONResponse(status_code=422, content={"detalle": str(error)})
+    repo.guardar_conciliacion(resultado, exportar_csv(resultado))
+    return _json(resultado)
 
 
 @app.post("/conciliar")
@@ -127,14 +118,19 @@ async def conciliar(
     pagos: Annotated[UploadFile, File()],
     repo: RepoDep,
 ):
+    return _conciliar_y_guardar(await facturas.read(), await pagos.read(), repo)
+
+
+@app.post("/conciliar/muestra")
+def conciliar_muestra(repo: RepoDep):
+    """Concilia los CSV de muestra del enunciado (para probar sin tener archivos a mano)."""
+    carpeta = Path(samples_dir())
     try:
-        resultado = conciliar_archivos(
-            await facturas.read(), await pagos.read(), repo.pagos_de_avisos
-        )
-    except ColumnasFaltantes as error:
-        return JSONResponse(status_code=422, content={"detalle": str(error)})
-    repo.guardar_conciliacion(resultado, exportar_csv(resultado))
-    return _json(resultado)
+        facturas = (carpeta / "facturas.csv").read_bytes()
+        pagos = (carpeta / "pagos.csv").read_bytes()
+    except OSError:
+        raise HTTPException(404, "No hay archivos de muestra en el servidor") from None
+    return _conciliar_y_guardar(facturas, pagos, repo)
 
 
 @app.get("/resultado.csv")

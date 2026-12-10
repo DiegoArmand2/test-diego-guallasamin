@@ -88,4 +88,18 @@ def test_pagina_de_inicio(cliente):
     c, _ = cliente
     r = c.get("/")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert 'action="/conciliar"' in r.text and "/docs" in r.text
+    assert "Conciliador de cobros" in r.text and "/conciliar/muestra" in r.text
+    assert "Recepción de avisos de pago" in r.text
+
+
+def test_conciliar_con_archivos_de_muestra(cliente):
+    c, repo = cliente
+    r = c.post("/conciliar/muestra")
+    assert r.status_code == 200 and len(r.json()["facturas"]) == 10 and repo.guardados == 1
+    assert r.json()["facturas"][0]["cliente"] == "Alimentos Andinos S.A."
+
+
+def test_muestra_inexistente_404(cliente, monkeypatch):
+    c, _ = cliente
+    monkeypatch.setenv("SAMPLES_DIR", "/no/existe")
+    assert c.post("/conciliar/muestra").status_code == 404

@@ -80,13 +80,13 @@ Los números de línea corresponden al código entregado (rama `feat/002-avisos-
   - `conciliacion` (línea 31): `id`, `creada_en`, `resultado_csv` (último `resultado.csv`).
   - `aviso` (línea 38): `id`, `recibido_en`, `cuerpo`, `firma`, `transaccion` (nulo si no se pudo leer), `resultado` (check aceptado/duplicado/rechazado), `motivo`, `asiento` (JSONB), `estado_factura`; índice `ix_aviso_transaccion`.
 - **Cuándo se abre y se cierra:**
-  - *El pool:* se abre al arrancar la aplicación, en `ciclo_de_vida()` (`app/api/main.py:31`, `pool.open(wait=True)` en la línea 33) y se cierra al apagarla (`pool.close()` en la línea 39).
+  - *El pool:* se abre al arrancar la aplicación, en `ciclo_de_vida()` (`app/api/main.py:32`, `pool.open(wait=True)` en la línea 34) y se cierra al apagarla (`pool.close()` en la línea 40).
   - *Cada conexión:* se toma del pool por operación con `with self._pool.connection() as conexion` (`app/infrastructure/repositorio.py:25,43,49,54` y `repositorio_avisos.py:89,93`) y se devuelve al salir del bloque. Ese bloque es una **transacción**: confirma (`COMMIT`) si termina bien y revierte (`ROLLBACK`) si hay una excepción.
 - **Los dominios no conocen la base:** `app/domain` y `app/application` no importan `psycopg`; hablan con el puerto `SesionAvisos` (`app/application/recibir_aviso.py:40`) que implementa `SesionPostgres` (`repositorio_avisos.py:17`).
 
 ## 2. Recorrido de un aviso de pago
 
-1. **Llega la petición:** `POST /avisos` → `recibir()` en `app/api/main.py:167`. Lee los bytes crudos con `_leer_limitado()` (línea 156; corta al superar `MAX_AVISO_BYTES`) y el encabezado `X-Firma`. No se usa un modelo Pydantic: re-serializaría el JSON y cambiaría los bytes firmados.
+1. **Llega la petición:** `POST /avisos` → `recibir()` en `app/api/main.py:192`. Lee los bytes crudos con `_leer_limitado()` (línea 181; corta al superar `MAX_AVISO_BYTES`) y el encabezado `X-Firma`. No se usa un modelo Pydantic: re-serializaría el JSON y cambiaría los bytes firmados.
 2. **Se delega** a `recibir_aviso()` (`app/application/recibir_aviso.py:125`) en un hilo (`run_in_threadpool`) para no bloquear el servidor mientras espera a la base.
 3. **Tamaño** (línea 134): si supera el máximo → rechazado (413), guardado truncado.
 4. **Firma — dónde se calcula y se compara:** `firma_valida()` en `app/domain/firma.py:11`. Calcula `HMAC-SHA256(clave, cuerpo)` en hexadecimal con `calcular_firma()` (línea 7; la clave sale de `WEBHOOK_SECRET`, `app/config.py:10`) y la compara con la recibida usando `hmac.compare_digest` sobre bytes (tiempo constante). Si no coincide (o falta, o no es hex): se guarda el aviso como `rechazado` y se responde **401**, sin abrir `pago` ni `factura` (líneas 141–145).
@@ -97,7 +97,7 @@ Los números de línea corresponden al código entregado (rama `feat/002-avisos-
    3. `insertar_pago()` con `INSERT … ON CONFLICT (transaccion) DO NOTHING RETURNING id`: si no inserta, otro aviso idéntico ganó la carrera → duplicado.
    4. Estado nuevo: `conciliar([factura], pagos_de(referencia))` (línea 101) con las reglas de la Parte 1; asiento: `generar_asiento()` (`app/domain/asiento.py`).
    5. `guardar_aviso()` con el resultado, el asiento y el estado.
-7. **Se confirma** la transacción al salir del `with`: pago y aviso quedan guardados juntos o ninguno de los dos. La respuesta la arma `_respuesta_aviso()` (`main.py:137`): 200 aceptado (con asiento y estado), 409 duplicado, 401/413/422 rechazado.
+7. **Se confirma** la transacción al salir del `with`: pago y aviso quedan guardados juntos o ninguno de los dos. La respuesta la arma `_respuesta_aviso()` (`main.py:162`): 200 aceptado (con asiento y estado), 409 duplicado, 401/413/422 rechazado.
 8. **Después:** una nueva conciliación por archivo (`POST /conciliar`) suma a los CSV los pagos aceptados por aviso (`pagos_de_avisos`, `app/infrastructure/repositorio.py`), así ambos caminos quedan consistentes.
 9. **Reinicio:** la idempotencia vive en la restricción `uq_pago_transaccion` de la base, no en memoria; por eso sobrevive a reiniciar.
 
