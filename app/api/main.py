@@ -4,15 +4,19 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Annotated, Protocol
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
 from app.application.conciliar import conciliar_archivos
 from app.application.exportar import dinero, exportar_csv
+from app.application.recibir_aviso import Cuentas, recibir_aviso
+from app.config import cuenta_debe, cuenta_haber, max_aviso_bytes, webhook_secret
 from app.domain.lectura import ColumnasFaltantes
-from app.domain.modelos import Resultado
+from app.domain.modelos import CausaRechazo, RespuestaAviso, Resultado, ResultadoAviso
 from app.infrastructure.db import crear_pool
 from app.infrastructure.repositorio import RepositorioPostgres
+from app.infrastructure.repositorio_avisos import RepositorioAvisos
 
 
 class Repositorio(Protocol):
@@ -26,6 +30,7 @@ async def ciclo_de_vida(app: FastAPI):
     pool = crear_pool()
     pool.open(wait=True)  # conexión abierta al arrancar
     app.state.repositorio = RepositorioPostgres(pool)
+    app.state.repo_avisos = RepositorioAvisos(pool)
     try:
         yield
     finally:
@@ -40,6 +45,13 @@ def obtener_repositorio() -> Repositorio:
 
 
 RepoDep = Annotated[Repositorio, Depends(obtener_repositorio)]
+
+
+def obtener_repo_avisos() -> RepositorioAvisos:
+    return app.state.repo_avisos
+
+
+RepoAvisosDep = Annotated[RepositorioAvisos, Depends(obtener_repo_avisos)]
 
 
 def _json(resultado: Resultado) -> dict:
@@ -108,3 +120,65 @@ def resultado_csv(repo: RepoDep):
 def salud(repo: RepoDep):
     repo.comprobar()
     return {"estado": "ok"}
+
+
+HTTP_POR_CAUSA = {
+    CausaRechazo.FIRMA: 401,
+    CausaRechazo.TAMANO: 413,
+    CausaRechazo.CONTENIDO: 422,
+    CausaRechazo.NEGOCIO: 422,
+}
+
+
+def _respuesta_aviso(r: RespuestaAviso) -> JSONResponse:
+    cuerpo: dict = {"resultado": r.resultado.value}
+    if r.transaccion:
+        cuerpo["transaccion"] = r.transaccion
+    if r.motivo:
+        cuerpo["motivo"] = r.motivo
+    if r.resultado is ResultadoAviso.ACEPTADO:
+        cuerpo["asiento"] = r.asiento.a_dict() if r.asiento else None
+        cuerpo["factura"] = {
+            "factura": r.factura.factura.factura,
+            "estado": r.factura.estado.value,
+            "cobrado": dinero(r.factura.cobrado),
+            "saldo": dinero(r.factura.saldo),
+        }
+        return JSONResponse(cuerpo, status_code=200)
+    estado = 409 if r.resultado is ResultadoAviso.DUPLICADO else HTTP_POR_CAUSA[r.causa]
+    return JSONResponse(cuerpo, status_code=estado)
+
+
+async def _leer_limitado(request: Request, maximo: int) -> bytes:
+    """Cuerpo crudo (los bytes que se firmaron), sin leer más de maximo + 1 bytes."""
+    recibido = bytearray()
+    async for trozo in request.stream():
+        recibido += trozo
+        if len(recibido) > maximo:
+            break
+    return bytes(recibido)
+
+
+@app.post("/avisos")
+async def recibir(
+    request: Request,
+    repo: RepoAvisosDep,
+    x_firma: Annotated[str | None, Header()] = None,
+):
+    maximo = max_aviso_bytes()
+    cuerpo = await _leer_limitado(request, maximo)  # crudo: nunca re-serializar antes de firmar
+    respuesta = await run_in_threadpool(
+        recibir_aviso,
+        repo.sesion,
+        webhook_secret().encode(),
+        Cuentas(cuenta_debe(), cuenta_haber()),
+        cuerpo,
+        x_firma,
+        maximo,
+    )
+    return _respuesta_aviso(respuesta)
+
+
+@app.get("/avisos")
+def listar_avisos(repo: RepoAvisosDep):
+    return repo.listar()

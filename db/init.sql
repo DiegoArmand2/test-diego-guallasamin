@@ -33,3 +33,18 @@ CREATE TABLE conciliacion (
     creada_en     TIMESTAMPTZ NOT NULL DEFAULT now(),
     resultado_csv TEXT NOT NULL
 );
+
+-- Parte 2: cada aviso recibido y su resultado (también los rechazados y duplicados).
+CREATE TABLE aviso (
+    id             BIGSERIAL PRIMARY KEY,
+    recibido_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    cuerpo         TEXT NOT NULL,
+    firma          TEXT NOT NULL DEFAULT '',
+    transaccion    TEXT,
+    resultado      TEXT NOT NULL,
+    motivo         TEXT,
+    asiento        JSONB,
+    estado_factura TEXT,
+    CONSTRAINT ck_aviso_resultado CHECK (resultado IN ('aceptado', 'duplicado', 'rechazado'))
+);
+CREATE INDEX ix_aviso_transaccion ON aviso (transaccion);

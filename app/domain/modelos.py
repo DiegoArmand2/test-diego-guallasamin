@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 
 
 class EstadoPago(StrEnum):
@@ -72,3 +73,26 @@ class Resultado:
     filas_invalidas: list[FilaInvalida] = field(default_factory=list)
     totales: dict[str, Totales] = field(default_factory=dict)
     pagos_unicos: list[Pago] = field(default_factory=list)  # tras deduplicar; los que se persisten
+
+
+class ResultadoAviso(StrEnum):
+    ACEPTADO = "aceptado"
+    DUPLICADO = "duplicado"
+    RECHAZADO = "rechazado"
+
+
+class CausaRechazo(StrEnum):
+    FIRMA = "firma"
+    TAMANO = "tamano"
+    CONTENIDO = "contenido"
+    NEGOCIO = "negocio"
+
+
+@dataclass(frozen=True)
+class RespuestaAviso:
+    resultado: ResultadoAviso
+    transaccion: str | None = None
+    motivo: str | None = None
+    causa: CausaRechazo | None = None
+    asiento: Any = None  # Asiento | None (evita importar el módulo del asiento aquí)
+    factura: ResultadoFactura | None = None
