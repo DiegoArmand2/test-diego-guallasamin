@@ -121,6 +121,22 @@ async def conciliar(
     return _conciliar_y_guardar(await facturas.read(), await pagos.read(), repo)
 
 
+ARCHIVOS_MUESTRA = {"facturas.csv", "pagos.csv"}  # lista cerrada: evita servir otros archivos
+
+
+@app.get("/muestra/{nombre}")
+def descargar_muestra(nombre: str):
+    """Descarga un CSV de muestra para probar la conciliación."""
+    ruta = Path(samples_dir()) / nombre
+    if nombre not in ARCHIVOS_MUESTRA or not ruta.is_file():
+        raise HTTPException(404, "Archivo de muestra no disponible")
+    return Response(
+        ruta.read_bytes(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
 @app.post("/conciliar/muestra")
 def conciliar_muestra(repo: RepoDep):
     """Concilia los CSV de muestra del enunciado (para probar sin tener archivos a mano)."""
