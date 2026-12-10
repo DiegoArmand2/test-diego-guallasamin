@@ -217,7 +217,7 @@ Check if `.specify/extensions.yml` exists in the project root.
 ## Guías del proyecto durante la implementación
 
 Seguir las reglas de `.claude/rules/`. Mientras se desarrolla, correr solo las pruebas de los archivos tocados;
-la verificación completa (`scripts/verificar.sh`, o lo que defina el `plan.md`) al cerrar el tramo.
+la verificación completa (`ruff check . && pytest`, o lo que defina el `plan.md`) al cerrar el tramo.
 Reportar con exactitud qué se verificó y qué no.
 
 ## Completion Report
