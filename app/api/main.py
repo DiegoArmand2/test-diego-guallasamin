@@ -7,7 +7,7 @@ from typing import Annotated, Protocol
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from app.application.conciliar import conciliar_archivos
 from app.application.exportar import dinero, exportar_csv
@@ -90,6 +90,35 @@ def _json(resultado: Resultado) -> dict:
             for m, t in resultado.totales.items()
         },
     }
+
+
+PAGINA_INICIO = """<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Conciliador Sudcorp</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem}
+code{background:#eee;padding:.1rem .3rem}
+form{border:1px solid #ccc;padding:1rem;margin:1rem 0}
+</style>
+</head><body>
+<h1>Conciliador de cobros Sudcorp</h1>
+<form action="/conciliar" method="post" enctype="multipart/form-data">
+<h2>Conciliar</h2>
+<p><label>facturas.csv <input type="file" name="facturas" accept=".csv" required></label></p>
+<p><label>pagos.csv <input type="file" name="pagos" accept=".csv" required></label></p>
+<button>Conciliar</button>
+<small>(responde en JSON; luego baje el CSV)</small></form>
+<ul>
+<li><a href="/resultado.csv">Descargar resultado.csv</a> (última conciliación)</li>
+<li><a href="/avisos">Avisos recibidos</a>
+(los envía la pasarela con <code>POST /avisos</code>)</li>
+<li><a href="/docs">Documentación de la API</a></li>
+<li><a href="/salud">Estado del servicio</a></li>
+</ul></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def inicio():
+    return PAGINA_INICIO
 
 
 @app.post("/conciliar")

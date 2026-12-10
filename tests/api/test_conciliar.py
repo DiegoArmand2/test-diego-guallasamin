@@ -82,3 +82,10 @@ def test_conciliar_incluye_pagos_llegados_por_aviso(cliente):  # US1-AC4 de la P
     f104 = next(f for f in cuerpo["facturas"] if f["factura"] == "EC-001-001-000104")
     assert f104["estado"] == "Pagada" and cuerpo["totales"]["USD"]["cobrado"] == "575.70"
     assert cuerpo["totales"]["USD"]["saldo"] == "3450.00"
+
+
+def test_pagina_de_inicio(cliente):
+    c, _ = cliente
+    r = c.get("/")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert 'action="/conciliar"' in r.text and "/docs" in r.text
