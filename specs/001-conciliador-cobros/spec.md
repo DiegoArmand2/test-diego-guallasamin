@@ -102,7 +102,7 @@ Los archivos reales traen errores; la herramienta los revisa antes de cruzar y l
 - **FR-007**: Una misma transacción MUST contarse una sola vez aunque aparezca repetida.
 - **FR-008**: Cada factura MUST recibir exactamente uno de: Pagada, Pago parcial, Pendiente, Pago en exceso, Observada; si es Observada, MUST incluir el motivo.
 - **FR-009**: El sistema MUST listar los pagos cuya referencia no corresponde a ninguna factura, con su transacción, monto y moneda.
-- **FR-010**: El sistema MUST calcular por moneda: total cobrado, total de comisiones y saldo pendiente (suma de `max(0, monto − cobrado)` de las facturas no observadas por inconsistencias de importe; ver Assumptions).
+- **FR-010**: El sistema MUST calcular por moneda: total cobrado, total de comisiones y saldo pendiente (suma de `max(0, monto − cobrado)` de todas las facturas de esa moneda, incluidas las Observadas).
 - **FR-011**: El sistema MUST exportar `resultado.csv` con facturas, pagos sin factura y totales por moneda.
 - **FR-012**: Los resultados MUST ser deterministas: el mismo par de archivos produce siempre el mismo resultado.
 - **FR-013**: Ninguna regla MUST depender de valores concretos de los archivos de ejemplo (referencias, monedas, montos).

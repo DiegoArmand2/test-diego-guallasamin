@@ -11,7 +11,6 @@ Reglas de validación: moneda 3 letras A–Z; monto `Decimal` finito; aprobado/r
 ## Base de datos (`db/init.sql`)
 | Tabla | Campos | Restricciones |
 |---|---|---|
-| `factura` | `factura` PK, `empresa`, `pais`, `cliente`, `moneda`, `monto NUMERIC(18,2)`, `fecha_emision DATE` | `ck_factura_monto` (> 0) |
 | `pago` | `id` PK, `transaccion` UNIQUE, `fecha`, `referencia`, `moneda`, `monto NUMERIC(18,2)`, `estado`, `comision NUMERIC(18,2)`, `origen` (`csv`/`aviso`) | `uq_pago_transaccion`, `ck_pago_estado`, `ix_pago_referencia` |
 | `conciliacion` | `id` PK, `creada_en TIMESTAMPTZ`, `resultado_csv TEXT` | — |
 
