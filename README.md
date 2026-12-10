@@ -28,8 +28,8 @@ Pruebas: `pip install -e ".[dev]" && pytest` (la de integración usa `TEST_DATAB
 |---|---|
 | 1 Conciliador | Hecha: CLI, API, `resultado.csv`, pruebas con archivos distintos a los del enunciado |
 | 2 Avisos (webhook) | Hecha: firma HMAC, duplicados en la base, asiento, registro de cada aviso |
-| 3 Infraestructura | Docker listo; respuestas pendientes |
-| 4 Soporte | Pendiente |
+| 3 Infraestructura | Hecha: Docker Compose y respuestas en [docs/respuestas.md](docs/respuestas.md) |
+| 4 Soporte | Hecha: respuestas en [docs/respuestas.md](docs/respuestas.md) |
 | 5 Explicación del código | Pendiente |
 
 ### Parte 2: avisos de pago
