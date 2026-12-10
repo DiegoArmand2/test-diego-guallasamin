@@ -37,7 +37,6 @@ Casos de borde cubiertos además: cuerpo crudo con espacios firmado tal cual (`t
 |----|-----------------------------|
 | SC-006 (revisor identifica el resultado en < 10 s) | Criterio de usabilidad: validación humana. |
 | Prueba de las 10 variantes de SC-004 contra el endpoint HTTP | Se cubren en `test_firma.py` (nivel de función) y 4 en el caso de uso; no hay las 10 por HTTP. |
-| Referencia con mayúsculas/minúsculas en el aviso (borde) | Cubierto por `test_referencia_se_normaliza` (unit). |
 
 ## Cómo correr
 
@@ -45,3 +44,13 @@ Casos de borde cubiertos además: cuerpo crudo con espacios firmado tal cual (`t
     TEST_DATABASE_URL=postgresql://… pytest   # incluye concurrencia y reinicio con la base real
 
 Siguiente: `/verify`.
+
+## Verify (2026-12-10)
+
+```text
+QUALITY GATE: PASS
+Cobertura: 20/20 ACs con prueba (2 criterios de usabilidad sin automatizar)
+Linter ok (ruff check y format) | Pruebas 107 pasan (incluye base real)
+Docker desde cero: ok
+Avisos 1/2/3: aceptado (Pagada) / duplicado 409 / rechazado 401; tras reiniciar, el 1 sigue 409
+```

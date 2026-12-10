@@ -68,7 +68,7 @@ description: "Tareas: Recepción de avisos de pago"
 
 - [x] T023 [P] Pruebas de API `tests/api/test_avisos_api.py` (TestClient + sesión falsa): códigos 200/409/401/422/413 y cuerpo crudo (la firma no se rompe por re-serializar)
 - [x] T024 Verificación real: `docker compose down -v && up --build`, cargar `samples/` con `/conciliar`, enviar con `curl --data-binary` los Avisos 1, 2 y 3 en orden, `docker compose restart app` + reenvío del 1, y `GET /avisos`; registrar respuestas reales
-- [ ] T025 [P] Ejecutar `ruff check .` y `pytest` (incluida la integración con `TEST_DATABASE_URL`); ejecutar `/tests` y `/verify`
+- [x] T025 [P] Ejecutar `ruff check .` y `pytest` (incluida la integración con `TEST_DATABASE_URL`); ejecutar `/tests` y `/verify`
 - [x] T026 [P] README: comandos `curl` exactos de los tres avisos, respuestas reales, supuestos de la Parte 2 y apuntes para la Parte 5 (archivo y función reales: firma, recorrido del aviso, conexión)
 
 ## Dependencias y orden

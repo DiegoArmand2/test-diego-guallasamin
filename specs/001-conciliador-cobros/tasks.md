@@ -74,8 +74,8 @@ description: "Tareas: Conciliador de cobros"
 
 - [x] T028 Crear `Dockerfile` (python:3.12-slim, instala dependencias, uvicorn) y `docker-compose.yml` (app + postgres:16, healthcheck, `db/init.sql` en `docker-entrypoint-initdb.d`, variables desde `.env`)
 - [x] T029 Verificación real: `docker compose down -v && docker compose up --build`, `curl` de `/conciliar` y `/resultado.csv` con `samples/`, y con `tests/datos/`
-- [ ] T030 [P] Ejecutar `/tests` y `/verify`; correr `ruff check .` y `pytest`
-- [ ] T031 [P] Redactar en `README.md` la sección de Parte 1 (ejecución en < 10 min, supuestos, qué quedó pendiente, IA usada) y apuntes para Parte 5 (archivo y función reales)
+- [x] T030 [P] Ejecutar `/tests` y `/verify`; correr `ruff check .` y `pytest`
+- [x] T031 [P] Redactar en `README.md` la sección de Parte 1 (ejecución en < 10 min, supuestos, qué quedó pendiente, IA usada) y apuntes para Parte 5 (archivo y función reales)
 
 ## Dependencias y orden
 
