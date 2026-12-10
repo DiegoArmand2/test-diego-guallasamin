@@ -8,10 +8,6 @@ metadata:
 ---
 
 
-> **Obligatorio antes de redactar el plan:** ejecutar el skill `conformidad-entregados` (regla `conformidad-con-lo-entregado`) y
-> que el plan incluya la sección «Conformidad con lo entregado» (TDR, DAS 3.6, modelo de datos 3.8, matriz 3.4, roles 3.3, mapeo 3.1)
-> con sus desviaciones aprobadas por el usuario. Un plan sin esa sección no está completo.
-
 ## User Input
 
 ```text
