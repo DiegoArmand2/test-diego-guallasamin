@@ -12,6 +12,10 @@ docker compose up --build       # levanta la aplicación (puerto 8000) y Postgre
 ```
 Si el puerto 8000 está ocupado: `APP_PORT=8010 docker compose up --build`.
 
+### Panel web
+
+Abra **http://localhost:8000** (o el puerto de `APP_PORT`). Es el panel de la aplicación: carga de `facturas.csv` y `pagos.csv` (o el botón «Usar archivos de muestra»), indicadores, estado de cada factura, totales por moneda, pagos sin factura, filas inválidas y exportación de `resultado.csv`. Más abajo muestra el flujo de verificación de un aviso y los avisos recibidos con su resultado y su asiento contable.
+
 ### Parte 1: conciliar
 ```bash
 curl -F facturas=@samples/facturas.csv -F pagos=@samples/pagos.csv http://localhost:8000/conciliar

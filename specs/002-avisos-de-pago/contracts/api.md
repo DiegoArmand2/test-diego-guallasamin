@@ -14,4 +14,4 @@ Encabezado `X-Firma`: HMAC-SHA256 hexadecimal del cuerpo exacto con la clave `WE
 Un aviso `rechazado` (estado del pago) o sin asiento devuelve `asiento: null`. Todos los casos quedan guardados en la tabla `aviso`.
 
 ## `GET /avisos` (apoyo de revisión)
-Lista los avisos guardados (más recientes primero): `[{id, recibido_en, transaccion, resultado, motivo}]`.
+Lista los avisos guardados (más recientes primero): `[{id, recibido_en, transaccion, resultado, motivo, asiento, estado_factura}]`.

@@ -82,3 +82,24 @@ def test_conciliar_incluye_pagos_llegados_por_aviso(cliente):  # US1-AC4 de la P
     f104 = next(f for f in cuerpo["facturas"] if f["factura"] == "EC-001-001-000104")
     assert f104["estado"] == "Pagada" and cuerpo["totales"]["USD"]["cobrado"] == "575.70"
     assert cuerpo["totales"]["USD"]["saldo"] == "3450.00"
+
+
+def test_pagina_de_inicio(cliente):
+    c, _ = cliente
+    r = c.get("/")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert "Conciliador de cobros" in r.text and "/conciliar/muestra" in r.text
+    assert "Recepción de avisos de pago" in r.text
+
+
+def test_conciliar_con_archivos_de_muestra(cliente):
+    c, repo = cliente
+    r = c.post("/conciliar/muestra")
+    assert r.status_code == 200 and len(r.json()["facturas"]) == 10 and repo.guardados == 1
+    assert r.json()["facturas"][0]["cliente"] == "Alimentos Andinos S.A."
+
+
+def test_muestra_inexistente_404(cliente, monkeypatch):
+    c, _ = cliente
+    monkeypatch.setenv("SAMPLES_DIR", "/no/existe")
+    assert c.post("/conciliar/muestra").status_code == 404

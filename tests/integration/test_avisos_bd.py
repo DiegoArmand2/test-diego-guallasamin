@@ -59,6 +59,12 @@ def test_aceptado_luego_duplicado_aunque_se_reinicie(url):
     assert contar(url, "SELECT count(*) FROM pago") == 1
     resultados = contar(url, "SELECT string_agg(resultado, ',' ORDER BY id) FROM aviso")
     assert resultados == "aceptado,duplicado"
+    with nuevo_pool(url) as pool:
+        ultimo_aceptado = [
+            a for a in RepositorioAvisos(pool).listar() if a["resultado"] == "aceptado"
+        ][0]
+    assert ultimo_aceptado["estado_factura"] == "Pagada"
+    assert ultimo_aceptado["asiento"]["lineas"][0]["debe"] == "95.20"
 
 
 def test_firma_invalida_se_registra_sin_pago(url):

@@ -92,11 +92,19 @@ class RepositorioAvisos:
     def listar(self, limite: int = 100) -> list[dict]:
         with self._pool.connection() as conexion:
             filas = conexion.execute(
-                "SELECT id, recibido_en, transaccion, resultado, motivo FROM aviso"
-                " ORDER BY id DESC LIMIT %s",
+                "SELECT id, recibido_en, transaccion, resultado, motivo, asiento, estado_factura"
+                " FROM aviso ORDER BY id DESC LIMIT %s",
                 (limite,),
             ).fetchall()
         return [
-            {"id": i, "recibido_en": r.isoformat(), "transaccion": t, "resultado": res, "motivo": m}
-            for i, r, t, res, m in filas
+            {
+                "id": i,
+                "recibido_en": r.isoformat(),
+                "transaccion": t,
+                "resultado": res,
+                "motivo": m,
+                "asiento": a,
+                "estado_factura": e,
+            }
+            for i, r, t, res, m, a, e in filas
         ]

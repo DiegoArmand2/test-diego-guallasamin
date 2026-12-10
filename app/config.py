@@ -28,3 +28,11 @@ def cuenta_haber() -> str:
 
 def max_aviso_bytes() -> int:
     return int(os.environ.get("MAX_AVISO_BYTES", MAX_AVISO_BYTES_POR_DEFECTO))
+
+
+SAMPLES_DIR_POR_DEFECTO = "samples"
+
+
+def samples_dir() -> str:
+    """Carpeta con los CSV de muestra del enunciado (botón «usar archivos de muestra»)."""
+    return os.environ.get("SAMPLES_DIR", SAMPLES_DIR_POR_DEFECTO)
