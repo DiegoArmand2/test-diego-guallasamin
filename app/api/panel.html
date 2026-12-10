@@ -52,6 +52,9 @@ code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
 .toolbar{display:grid;gap:.8rem;grid-template-columns:1fr 1fr auto;align-items:end}
 @media(max-width:900px){.toolbar{grid-template-columns:1fr}}
 .toolbar label{display:flex;flex-direction:column;gap:.25rem;color:var(--mut);font-size:.8rem}
+.descargas{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.9rem;padding-top:.8rem;border-top:1px solid var(--bor,#e5e9f0)}
+.descargas .etq{color:var(--mut);font-size:.8rem}
+.descargas .sep{flex:1}
 .acciones{display:flex;gap:.5rem;flex-wrap:wrap}
 pre{background:#0f1b2a;color:#d7e3f4;padding:.7rem;border-radius:8px;overflow-x:auto;font-size:.78rem;margin:.5rem 0 0}
 [hidden]{display:none!important}
@@ -76,10 +79,15 @@ pre{background:#0f1b2a;color:#d7e3f4;padding:.7rem;border-radius:8px;overflow-x:
       <div class="acciones">
         <button id="b-conciliar">Conciliar</button>
         <button id="b-muestra" class="sec">Usar muestra</button>
-        <a class="btn sec" href="/muestra/facturas.csv" download>Descargar facturas.csv</a>
-        <a class="btn sec" href="/muestra/pagos.csv" download>Descargar pagos.csv</a>
-        <a id="b-csv" class="btn sec" href="/resultado.csv" download="resultado.csv">Exportar resultado.csv</a>
       </div>
+    </div>
+    <div class="descargas">
+      <span class="etq">Archivos de muestra</span>
+      <a class="btn sec" href="/muestra/facturas.csv" download>facturas.csv</a>
+      <a class="btn sec" href="/muestra/pagos.csv" download>pagos.csv</a>
+      <span class="sep"></span>
+      <span class="etq">Resultado</span>
+      <a id="b-csv" class="btn sec" href="/resultado.csv" download="resultado.csv">Exportar resultado.csv</a>
     </div>
     <div id="msg-conciliar" aria-live="polite"></div>
   </div>
