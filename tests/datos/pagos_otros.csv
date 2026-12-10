@@ -1,0 +1,12 @@
+transaccion,fecha,referencia,moneda,monto,estado,comision
+T-1,2026-12-02, mx-a-1 ,MXN,400.00,Aprobado,12.00
+T-2,2026-12-03,MX-A-1,MXN,600.00,aprobado,18.00
+T-3,2026-12-03,MX-A-2,MXN,200.25,aprobado,6.00
+T-4,2026-12-04,MX-A-3,MXN,450.00,aprobado,13.50
+T-5,2026-12-04,CL-B-1,CLP,900000,aprobado,27000
+T-5,2026-12-04,CL-B-1,CLP,900000,aprobado,27000
+T-6,2026-12-05,CL-B-2,USD,50000,aprobado,1500
+T-7,2026-12-06,ZZ-9,MXN,10.00,aprobado,0.30
+
+T-8,2026-12-06,MX-A-2,MXN,abc,aprobado,1
+T-9,2026-12-06,MX-A-2,MXN,10,pendiente,1

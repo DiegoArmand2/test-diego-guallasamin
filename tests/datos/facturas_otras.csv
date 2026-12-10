@@ -1,0 +1,6 @@
+factura,empresa,pais,cliente,moneda,monto,fecha_emision
+MX-A-1,Otra MX,MX,Cliente Uno,mxn,1000.00,2026-12-01
+MX-A-2,Otra MX,MX,Cliente Dos,MXN,500.50,2026-12-02
+MX-A-3,Otra MX,MX,Cliente Tres,MXN,300,2026-12-03
+CL-B-1,Otra CL,CL,Cliente Cuatro,CLP,900000,2026-12-04
+CL-B-2,Otra CL,CL,Cliente Cinco,CLP,50000,2026-12-05
