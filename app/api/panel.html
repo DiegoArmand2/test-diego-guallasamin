@@ -55,6 +55,9 @@ code{background:#eef2f6;padding:.05rem .3rem;border-radius:4px}
 .descargas{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.9rem;padding-top:.8rem;border-top:1px solid var(--bor,#e5e9f0)}
 .descargas .etq{color:var(--mut);font-size:.8rem}
 .descargas .sep{flex:1}
+.campo{display:flex;flex-direction:column;gap:.25rem;color:var(--mut);font-size:.8rem;margin-top:.6rem}
+.campo textarea,.campo input{font:inherit;font-size:.82rem;padding:.45rem;border:1px solid #cdd5e0;border-radius:8px;font-family:ui-monospace,monospace;color:#1c2733}
+#a-enviar{margin-top:.7rem}
 .acciones{display:flex;gap:.5rem;flex-wrap:wrap}
 pre{background:#0f1b2a;color:#d7e3f4;padding:.7rem;border-radius:8px;overflow-x:auto;font-size:.78rem;margin:.5rem 0 0}
 [hidden]{display:none!important}
@@ -143,7 +146,16 @@ pre{background:#0f1b2a;color:#d7e3f4;padding:.7rem;border-radius:8px;overflow-x:
         <span style="background:var(--obs)">rechazado · 401 / 422 / 413</span>
       </div>
       <h2 style="margin:1rem 0 0">Enviar un aviso</h2>
-      <pre id="curl"></pre>
+      <p class="hint" style="color:var(--mut);font-size:.8rem;margin:.3rem 0">Cargue un aviso de muestra o pegue el suyo, con su firma HMAC-SHA256 (hex).</p>
+      <div class="acciones">
+        <button id="a-ej1" class="sec" type="button">Cargar Aviso 1</button>
+        <button id="a-ej3" class="sec" type="button">Cargar Aviso 3</button>
+      </div>
+      <label class="campo">Cuerpo (JSON)<textarea id="a-cuerpo" rows="4" spellcheck="false"></textarea></label>
+      <label class="campo">X-Firma<input id="a-firma" type="text" spellcheck="false"></label>
+      <button id="a-enviar" type="button">Enviar aviso</button>
+      <pre id="a-resp" hidden></pre>
+      <details><summary>Equivalente con curl</summary><pre id="curl"></pre></details>
     </div>
   </div>
 </section>
@@ -296,6 +308,22 @@ const desdeHash = () => abrirParte(location.hash === "#parte2" ? 1 : 0);
 desdeHash();
 window.addEventListener("hashchange", desdeHash);
 $("#curl").textContent = `curl -X POST ${location.origin}/avisos \\\n  -H "X-Firma: <hmac-sha256 hex del cuerpo>" \\\n  --data-binary @aviso.json`;
+const cargarEjemplo = async n => {
+  const [c, f] = await Promise.all([fetch(`/muestra/aviso${n}.json`), fetch(`/muestra/aviso${n}.firma`)]);
+  $("#a-cuerpo").value = await c.text(); $("#a-firma").value = await f.text();
+};
+$("#a-ej1").onclick = () => cargarEjemplo(1);
+$("#a-ej3").onclick = () => cargarEjemplo(3);
+$("#a-enviar").onclick = async () => {
+  const salida = $("#a-resp"); salida.hidden = false;
+  try {
+    // Se envía el texto tal cual, sin re-serializar: la firma se calcula sobre esos bytes.
+    const r = await fetch("/avisos", {method: "POST", headers: {"X-Firma": $("#a-firma").value.trim(),
+      "Content-Type": "application/json"}, body: $("#a-cuerpo").value});
+    salida.textContent = `HTTP ${r.status}\n${await r.text()}`;
+  } catch (e) { salida.textContent = "No se pudo enviar: " + e.message; }
+  cargarAvisos();
+};
 cargarAvisos();
 </script>
 </body>

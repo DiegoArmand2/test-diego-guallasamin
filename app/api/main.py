@@ -121,7 +121,19 @@ async def conciliar(
     return _conciliar_y_guardar(await facturas.read(), await pagos.read(), repo)
 
 
-ARCHIVOS_MUESTRA = {"facturas.csv", "pagos.csv"}  # lista cerrada: evita servir otros archivos
+# Lista cerrada: evita servir otros archivos. Los avisos de muestra traen su firma aparte.
+ARCHIVOS_MUESTRA = {
+    "facturas.csv",
+    "pagos.csv",
+    "aviso1.json",
+    "aviso1.firma",
+    "aviso3.json",
+    "aviso3.firma",
+}
+
+
+def _tipo_muestra(nombre: str) -> str:
+    return "text/csv; charset=utf-8" if nombre.endswith(".csv") else "text/plain; charset=utf-8"
 
 
 @app.get("/muestra/{nombre}")
@@ -132,7 +144,7 @@ def descargar_muestra(nombre: str):
         raise HTTPException(404, "Archivo de muestra no disponible")
     return Response(
         ruta.read_bytes(),
-        media_type="text/csv; charset=utf-8",
+        media_type=_tipo_muestra(nombre),
         headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
     )
 
