@@ -82,4 +82,7 @@ Claude Code (Sonnet 5.5): estructura Spec Kit, implementación y pruebas de las 
 
 ## Pendiente conocido
 
-- Una nueva conciliación por archivo (`/conciliar`) calcula solo con los CSV subidos; no incorpora los pagos que llegaron por aviso. El estado de la factura tras un aviso sí se calcula con todos sus pagos en la base.
+- Respaldos, despliegue y Odoo (Parte 3) y soporte (Parte 4) son respuestas escritas: no se montó nada de eso.
+- Sin autenticación de usuarios en la API (se describe en la Parte 3 como primer paso de producción).
+- No se midió el rendimiento con 10 000 pagos (el diseño es O(n), sin medición).
+- Nota: `POST /conciliar` suma a los CSV los pagos que llegaron por aviso; el `resultado.csv` de la raíz se generó solo con los archivos del enunciado.

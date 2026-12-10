@@ -74,3 +74,45 @@ def test_cien_avisos_identicos_simultaneos_uno_aceptado(url):
     assert resultados.count("aceptado") == 1 and resultados.count("duplicado") == 99
     assert contar(url, "SELECT count(*) FROM pago") == 1
     assert contar(url, "SELECT count(*) FROM aviso") == 100
+
+
+def test_conciliar_incluye_el_pago_aceptado_por_aviso(url):
+    from app.application.conciliar import conciliar_archivos
+    from app.infrastructure.repositorio import RepositorioPostgres
+
+    with nuevo_pool(url) as pool:
+        assert enviar(pool).resultado.value == "aceptado"
+        facturas = b"factura,moneda,monto\nEC-INT-1,USD,95.20\n"
+        pagos = b"transaccion,referencia,moneda,monto,estado\n"
+        r = conciliar_archivos(facturas, pagos, RepositorioPostgres(pool).pagos_de_avisos)
+    assert r.facturas[0].estado.value == "Pagada" and r.totales["USD"].cobrado == Decimal("95.20")
+
+
+def test_si_falla_el_registro_no_queda_el_pago(url):
+    """Pago y aviso son una sola transacción: si guardar el aviso falla, el pago se revierte."""
+    from contextlib import contextmanager
+
+    class Falla:
+        def __init__(self, sesion):
+            self._s = sesion
+
+        def __getattr__(self, nombre):
+            return getattr(self._s, nombre)
+
+        def guardar_aviso(self, registro):
+            raise RuntimeError("fallo simulado al guardar el aviso")
+
+    with nuevo_pool(url) as pool:
+        repo = RepositorioAvisos(pool)
+
+        @contextmanager
+        def sesion_con_falla():
+            with repo.sesion() as s:
+                yield Falla(s)
+
+        with pytest.raises(RuntimeError):
+            recibir_aviso(
+                sesion_con_falla, CLAVE, CUENTAS, CUERPO, calcular_firma(CLAVE, CUERPO), 65536
+            )
+        assert enviar(pool).resultado.value == "aceptado"  # la transacción no quedó consumida
+    assert contar(url, "SELECT count(*) FROM pago") == 1

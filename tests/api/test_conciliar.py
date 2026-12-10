@@ -12,6 +12,7 @@ class RepoFalso:
     def __init__(self):
         self.csv = None
         self.guardados = 0
+        self.de_avisos = []
 
     def guardar_conciliacion(self, resultado, resultado_csv):
         self.csv, self.guardados = resultado_csv, self.guardados + 1
@@ -21,6 +22,9 @@ class RepoFalso:
 
     def comprobar(self):
         pass
+
+    def pagos_de_avisos(self, referencias):
+        return [p for p in self.de_avisos if p.referencia in set(referencias)]
 
 
 @pytest.fixture
@@ -63,3 +67,18 @@ def test_resultado_csv_404_y_luego_200(cliente):
     r = c.get("/resultado.csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     assert "# TOTALES POR MONEDA" in r.content.decode("utf-8")
+
+
+def test_conciliar_incluye_pagos_llegados_por_aviso(cliente):  # US1-AC4 de la Parte 2
+    from decimal import Decimal
+
+    from app.domain.modelos import EstadoPago, Pago
+
+    c, repo = cliente
+    repo.de_avisos = [
+        Pago("TX-90013", "", "EC-001-001-000104", "USD", Decimal("95.20"), EstadoPago.APROBADO, 0)
+    ]
+    cuerpo = c.post("/conciliar", files=archivos()).json()
+    f104 = next(f for f in cuerpo["facturas"] if f["factura"] == "EC-001-001-000104")
+    assert f104["estado"] == "Pagada" and cuerpo["totales"]["USD"]["cobrado"] == "575.70"
+    assert cuerpo["totales"]["USD"]["saldo"] == "3450.00"

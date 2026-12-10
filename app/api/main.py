@@ -1,5 +1,6 @@
 """API HTTP: traduce HTTP a casos de uso. Sin reglas de negocio aquí."""
 
+from collections.abc import Iterable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Annotated, Protocol
@@ -13,7 +14,7 @@ from app.application.exportar import dinero, exportar_csv
 from app.application.recibir_aviso import Cuentas, recibir_aviso
 from app.config import cuenta_debe, cuenta_haber, max_aviso_bytes, webhook_secret
 from app.domain.lectura import ColumnasFaltantes
-from app.domain.modelos import CausaRechazo, RespuestaAviso, Resultado, ResultadoAviso
+from app.domain.modelos import CausaRechazo, Pago, RespuestaAviso, Resultado, ResultadoAviso
 from app.infrastructure.db import crear_pool
 from app.infrastructure.repositorio import RepositorioPostgres
 from app.infrastructure.repositorio_avisos import RepositorioAvisos
@@ -23,6 +24,7 @@ class Repositorio(Protocol):
     def guardar_conciliacion(self, resultado: Resultado, resultado_csv: str) -> None: ...
     def ultimo_resultado_csv(self) -> str | None: ...
     def comprobar(self) -> None: ...
+    def pagos_de_avisos(self, referencias: Iterable[str]) -> list[Pago]: ...
 
 
 @asynccontextmanager
@@ -97,7 +99,9 @@ async def conciliar(
     repo: RepoDep,
 ):
     try:
-        resultado = conciliar_archivos(await facturas.read(), await pagos.read())
+        resultado = conciliar_archivos(
+            await facturas.read(), await pagos.read(), repo.pagos_de_avisos
+        )
     except ColumnasFaltantes as error:
         return JSONResponse(status_code=422, content={"detalle": str(error)})
     repo.guardar_conciliacion(resultado, exportar_csv(resultado))

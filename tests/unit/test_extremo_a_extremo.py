@@ -50,3 +50,53 @@ def test_exportacion_con_tildes_y_secciones():
     texto = exportar_csv(correr("samples", "facturas.csv", "pagos.csv"))
     assert texto.startswith("﻿# FACTURAS") and "Lácteos del Valle Cía. Ltda." in texto
     assert "# PAGOS SIN FACTURA" in texto and "# TOTALES POR MONEDA" in texto
+
+
+def test_pagos_de_avisos_se_suman_y_no_se_cuentan_dos_veces():
+    from app.domain.modelos import EstadoPago, Pago
+
+    aviso = Pago("TX-90013", "", "EC-001-001-000104", "USD", D("95.20"), EstadoPago.APROBADO, D(0))
+    repetido = Pago(
+        "TX-90001",
+        "2026-11-04",
+        "EC-001-001-000101",
+        "USD",
+        D("1150.00"),
+        EstadoPago.APROBADO,
+        D("34.50"),
+    )
+    pedidas = []
+
+    def de_avisos(referencias):
+        pedidas.append(referencias)
+        return [aviso, repetido]  # TX-90001 ya viene en pagos.csv: idéntico, cuenta una vez
+
+    r = conciliar_archivos(
+        (RAIZ / "samples/facturas.csv").read_bytes(),
+        (RAIZ / "samples/pagos.csv").read_bytes(),
+        de_avisos,
+    )
+    est = {x.factura.factura: x.estado.value for x in r.facturas}
+    assert est["EC-001-001-000104"] == "Pagada" and est["EC-001-001-000101"] == "Pendiente"
+    assert len(pedidas[0]) == 10 and r.totales["USD"].saldo == D("3450.00")
+
+
+def test_exportacion_repite_todos_los_resultados():  # US3-AC1
+    import csv
+    import io
+
+    r = correr("samples", "facturas.csv", "pagos.csv")
+    filas = list(csv.reader(io.StringIO(exportar_csv(r).lstrip("﻿"))))
+    secciones = {}
+    actual = None
+    for fila in filas:
+        if fila and fila[0].startswith("# "):
+            actual, secciones[actual] = fila[0], []
+        elif fila and actual:
+            secciones[actual].append(fila)
+    facturas = secciones["# FACTURAS"][1:]  # sin cabecera
+    assert len(facturas) == len(r.facturas) == 10
+    assert len(secciones["# PAGOS SIN FACTURA"][1:]) == len(r.pagos_sin_factura) == 1
+    assert {f[0]: f[6] for f in facturas}["CO-FE-2046"] == "Pago en exceso"
+    totales = {f[0]: f[1:] for f in secciones["# TOTALES POR MONEDA"][1:]}
+    assert totales["USD"] == ["480.50", "48.92", "3545.20"]
