@@ -99,7 +99,7 @@ Los números de línea corresponden al código entregado (rama `feat/002-avisos-
   - `conciliacion` (línea 31): `id`, `creada_en`, `resultado_csv` (último `resultado.csv`).
   - `aviso` (línea 38): `id`, `recibido_en`, `cuerpo`, `firma`, `transaccion` (nulo si no se pudo leer), `resultado` (check aceptado/duplicado/rechazado), `motivo`, `asiento` (JSONB), `estado_factura`; índice `ix_aviso_transaccion`.
 - **Cuándo se abre y se cierra:**
-  - *El pool:* se abre al arrancar la aplicación, en `ciclo_de_vida()` (`app/api/main.py:29`, `pool.open(wait=True)` en la línea 32) y se cierra al apagarla (`pool.close()` en la línea 38).
+  - *El pool:* se abre al arrancar la aplicación, en `ciclo_de_vida()` (`app/api/main.py:29`, `pool.open(wait=True)` en la línea 31) y se cierra al apagarla (`pool.close()` en la línea 37).
   - *Cada conexión:* se toma del pool por operación con `with self._pool.connection() as conexion` (`app/infrastructure/repositorio.py:22,40,46` y `repositorio_avisos.py:89,93`) y se devuelve al salir del bloque. Ese bloque es una **transacción**: confirma (`COMMIT`) si termina bien y revierte (`ROLLBACK`) si hay una excepción.
 - **Los dominios no conocen la base:** `app/domain` y `app/application` no importan `psycopg`; hablan con el puerto `SesionAvisos` (`app/application/recibir_aviso.py:40`) que implementa `SesionPostgres` (`repositorio_avisos.py:17`).
 
@@ -108,8 +108,8 @@ Los números de línea corresponden al código entregado (rama `feat/002-avisos-
 1. **Llega la petición:** `POST /avisos` → `recibir()` en `app/api/main.py:162`. Lee los bytes crudos con `_leer_limitado()` (línea 152; corta al superar `MAX_AVISO_BYTES`) y el encabezado `X-Firma`. No se usa un modelo Pydantic: re-serializaría el JSON y cambiaría los bytes firmados.
 2. **Se delega** a `recibir_aviso()` (`app/application/recibir_aviso.py:125`) en un hilo (`run_in_threadpool`) para no bloquear el servidor mientras espera a la base.
 3. **Tamaño** (línea 134): si supera el máximo → rechazado (413), guardado truncado.
-4. **Firma — dónde se calcula y se compara:** `firma_valida()` en `app/domain/firma.py:11`. Calcula `HMAC-SHA256(clave, cuerpo)` en hexadecimal con `calcular_firma()` (línea 7; la clave sale de `WEBHOOK_SECRET`, `app/config.py:10`) y la compara con la recibida usando `hmac.compare_digest` sobre bytes (tiempo constante). Si no coincide (o falta, o no es hex): se guarda el aviso como `rechazado` y se responde **401**, sin abrir `pago` ni `factura` (líneas 142–145).
-5. **Contenido:** `parsear_aviso()` (`app/domain/aviso.py`) valida el JSON, campos obligatorios, moneda, estado y monto (con `Decimal`). Si falla → rechazado, **422** (líneas 146–151).
+4. **Firma — dónde se calcula y se compara:** `firma_valida()` en `app/domain/firma.py:11`. Calcula `HMAC-SHA256(clave, cuerpo)` en hexadecimal con `calcular_firma()` (línea 7; la clave sale de `WEBHOOK_SECRET`, `app/config.py:10`) y la compara con la recibida usando `hmac.compare_digest` sobre bytes (tiempo constante). Si no coincide (o falta, o no es hex): se guarda el aviso como `rechazado` y se responde **401**, sin abrir `pago` ni `factura` (líneas 141–145).
+5. **Contenido:** `parsear_aviso()` (`app/domain/aviso.py`) valida el JSON, campos obligatorios, moneda, estado y monto (con `Decimal`). Si falla → rechazado, **422** (líneas 146–150).
 6. **Transacción de base de datos:** `with abrir_sesion() as sesion` → `_procesar()` (línea 89):
    1. `pago_existe(transaccion)`: si ya hay un pago (de un aviso anterior **o del CSV**) → `_duplicado()` → **409**.
    2. `factura_bloqueada(referencia)` (`SELECT … FOR UPDATE`): si no existe o la moneda no coincide → rechazado **422** (la transacción no se consume).
