@@ -20,3 +20,9 @@ def test_manual_se_sirve_en_html():
     r = TestClient(main.app).get("/manual")
     assert r.status_code == 200
     assert "Manual de usuario" in r.text
+
+
+def test_imagenes_del_manual():
+    cliente = TestClient(main.app)
+    assert cliente.get("/manual/img/01-parte1-inicio.png").status_code == 200
+    assert cliente.get("/manual/img/no-existe.png").status_code == 404
