@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual de usuario · Conciliador Sudcorp</title><link rel="icon" href="data:,">
+<style>body{font-family:system-ui,sans-serif;max-width:60rem;margin:0 auto;padding:1.5rem;color:#1c2733;line-height:1.55}
+h1,h2,h3{color:#0f6b5c}table{border-collapse:collapse;width:100%;margin:.8rem 0}th,td{border:1px solid #d8dee8;padding:.4rem .6rem;text-align:left;vertical-align:top}
+th{background:#f1f4f8}pre{background:#0f1b2a;color:#d7e3f4;padding:.8rem;border-radius:8px;overflow-x:auto}code{background:#eef1f5;padding:.1rem .3rem;border-radius:4px}pre code{background:none;padding:0}
+a{color:#0f6b5c}nav{margin-bottom:1rem}</style></head>
+<body><nav><a href="/">← Volver al panel</a></nav><h1>Manual de usuario: Conciliador de pagos Sudcorp</h1>
+<p>Este manual explica cómo usar la solución en cada una de las cinco partes de la prueba técnica.
+Las Partes 1 y 2 son la aplicación (se usa en el navegador o con <code>curl</code>); las Partes 3, 4 y 5 son respuestas escritas.</p>
+<h2>0. Antes de empezar</h2>
+<p><strong>Requisito:</strong> Docker con Compose v2.</p>
+<pre><code class="language-bash">cp .env.example .env          # valores de ejemplo para desarrollo
+docker compose up --build     # levanta la aplicación y PostgreSQL 16
+</code></pre>
+<ul>
+<li>Abra <strong>http://localhost:8000</strong> (o el puerto definido en <code>APP_PORT</code> dentro de <code>.env</code>; si el 8000 está ocupado, use otro, p. ej. 8010).</li>
+<li>Compruebe que está viva: <code>curl http://localhost:8000/salud</code> → <code>{"estado":"ok"}</code>.</li>
+<li>Para empezar con la base vacía: <code>docker compose down -v</code> y volver a levantar.</li>
+<li>Para apagar: <code>docker compose down</code> (los datos se conservan).</li>
+</ul>
+<p>El panel tiene dos solapas, una por cada parte de la aplicación, y enlaces arriba a la documentación de la API (<code>/docs</code>), al <code>resultado.csv</code> y al estado. También se puede abrir directamente <code>/#parte1</code> o <code>/#parte2</code>; con el teclado, las flechas ← y → cambian de solapa.</p>
+<hr />
+<h2>1. Parte 1: conciliador de cobros</h2>
+<p><strong>Para qué sirve:</strong> cruza los pagos con las facturas, asigna un estado a cada factura y calcula los totales por moneda.</p>
+<h3>Cómo usarlo en el panel (solapa «Parte 1 · Conciliación de cobros»)</h3>
+<ol>
+<li>Elija <code>facturas.csv</code> y <code>pagos.csv</code> con los selectores de archivo y pulse <strong>Conciliar</strong>.</li>
+<li>Para probar sin archivos propios: <strong>Usar muestra</strong>, o descargue los de ejemplo con los botones <code>facturas.csv</code> y <code>pagos.csv</code> de «Archivos de muestra».</li>
+<li>Revise el resultado:</li>
+<li><strong>Indicadores:</strong> facturas, pagadas, con observación, pagos sin factura y filas inválidas.</li>
+<li><strong>Facturas por estado</strong> (gráfico) y <strong>Totales por moneda</strong>: cobrado, comisiones y saldo pendiente. Nunca se mezclan monedas.</li>
+<li><strong>Estado de cada factura:</strong> monto, cobrado, saldo, comisión, estado y motivo si es <em>Observada</em>.</li>
+<li><strong>Pagos sin factura:</strong> pagos cuya referencia no existe en las facturas.</li>
+<li><strong>Filas inválidas:</strong> archivo, línea y motivo de cada fila que no se pudo leer; no detienen la conciliación.</li>
+<li>Pulse <strong>Exportar resultado.csv</strong> para descargar el resultado (el archivo lo genera la aplicación).</li>
+</ol>
+<h3>Cómo usarlo sin el panel</h3>
+<pre><code class="language-bash">curl -F facturas=@samples/facturas.csv -F pagos=@samples/pagos.csv http://localhost:8000/conciliar
+curl http://localhost:8000/resultado.csv -o resultado.csv
+</code></pre>
+<p>Sin Docker (Python 3.12): <code>pip install -e .</code> y
+<code>python -m app.cli conciliar samples/facturas.csv samples/pagos.csv -o resultado.csv</code>.</p>
+<h3>Formato de los archivos</h3>
+<ul>
+<li><code>facturas.csv</code>: <code>factura,empresa,pais,cliente,moneda,monto,fecha_emision</code>.</li>
+<li><code>pagos.csv</code>: <code>transaccion,fecha,referencia,moneda,monto,estado,comision</code>.</li>
+<li>Las referencias se normalizan (espacios y mayúsculas): <code>pe-f001-0333</code> equivale a <code>PE-F001-0333</code>.</li>
+</ul>
+<h3>Estados de factura</h3>
+<table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pagada</td>
+<td>lo cobrado iguala el monto</td>
+</tr>
+<tr>
+<td>Pago parcial</td>
+<td>se cobró algo, pero menos que el monto</td>
+</tr>
+<tr>
+<td>Pendiente</td>
+<td>no se ha cobrado nada</td>
+</tr>
+<tr>
+<td>Pago en exceso</td>
+<td>se cobró más que el monto</td>
+</tr>
+<tr>
+<td>Observada</td>
+<td>hay un problema (p. ej. pago en otra moneda); el motivo se muestra al lado</td>
+</tr>
+</tbody>
+</table>
+<h3>Reglas que debe conocer</h3>
+<ul>
+<li>Solo cuentan los pagos <code>aprobado</code>. El <code>reembolso</code> resta lo cobrado; el <code>rechazado</code> no cuenta.</li>
+<li>Un pago solo se aplica a una factura de la <strong>misma moneda</strong>.</li>
+<li>Una transacción repetida idéntica se cuenta una sola vez.</li>
+<li>Los pagos recibidos por aviso (Parte 2) también se suman al conciliar.</li>
+<li>Las decisiones sobre casos límite están en el README, sección «Parte 1: supuestos de negocio».</li>
+</ul>
+<hr />
+<h2>2. Parte 2: avisos de pago (webhook)</h2>
+<p><strong>Para qué sirve:</strong> recibe avisos de pago firmados, evita procesar dos veces la misma transacción y guarda cada aviso con su resultado.</p>
+<h3>Cómo se envía un aviso</h3>
+<p>Un aviso es un <code>POST /avisos</code> con el JSON en el cuerpo y la firma en el encabezado <code>X-Firma</code>. La firma es <strong>HMAC-SHA256 en hexadecimal sobre los bytes exactos del cuerpo</strong>, con la clave configurada en la variable <code>WEBHOOK_SECRET</code>. Si el cuerpo cambia aunque sea un espacio, la firma deja de valer.</p>
+<h3>Desde el panel (solapa «Parte 2 · Avisos de pago»)</h3>
+<ol>
+<li>En «Enviar un aviso», pulse <strong>Cargar Aviso 1</strong> (o <strong>Cargar Aviso 3</strong>) para rellenar el cuerpo y la firma de muestra; también puede pegar su propio JSON y su firma.</li>
+<li>Pulse <strong>Enviar aviso</strong>. Debajo aparece el código HTTP y la respuesta.</li>
+<li>La tabla «Avisos recibidos» y los contadores (aceptados, duplicados, rechazados) se actualizan solos. Un aviso aceptado muestra el asiento contable y el nuevo estado de la factura.</li>
+</ol>
+<h3>Con curl</h3>
+<pre><code class="language-bash">curl -X POST http://localhost:8000/avisos \
+  -H &quot;X-Firma: &lt;hmac-sha256 hex del cuerpo&gt;&quot; \
+  --data-binary @samples/aviso1.json
+</code></pre>
+<p>Use <code>--data-binary</code>, no <code>-d</code>, para que el cuerpo viaje sin modificar. Los avisos de prueba están en <code>samples/avisos.md</code>.</p>
+<h3>Posibles respuestas</h3>
+<table>
+<thead>
+<tr>
+<th>Resultado</th>
+<th>HTTP</th>
+<th>Cuándo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aceptado</td>
+<td>200</td>
+<td>firma válida, transacción nueva y <code>aprobado</code>; se guarda el pago y se devuelve el asiento (cuenta, debe, haber) y el nuevo estado de la factura</td>
+</tr>
+<tr>
+<td>duplicado</td>
+<td>409</td>
+<td>la transacción ya se procesó, también después de reiniciar la aplicación</td>
+</tr>
+<tr>
+<td>rechazado</td>
+<td>401</td>
+<td>la firma no corresponde al cuerpo; no se crea ningún pago ni asiento</td>
+</tr>
+<tr>
+<td>rechazado</td>
+<td>422</td>
+<td>contenido inválido, factura inexistente o moneda distinta; la transacción no se consume</td>
+</tr>
+<tr>
+<td>rechazado</td>
+<td>413</td>
+<td>el cuerpo supera el tamaño máximo</td>
+</tr>
+</tbody>
+</table>
+<p>Todo aviso recibido queda registrado con su resultado, incluidos los de firma inválida (solo como auditoría). Se pueden consultar en el panel o con <code>curl http://localhost:8000/avisos</code>.</p>
+<h3>Los tres avisos de prueba (en este orden)</h3>
+<ol>
+<li><strong>Aviso 1:</strong> firma válida → aceptado; la factura <code>EC-001-001-000104</code> pasa a Pagada.</li>
+<li><strong>Aviso 2:</strong> el mismo contenido y la misma firma → duplicado.</li>
+<li><strong>Aviso 3:</strong> la firma entregada no corresponde al cuerpo (corresponde a <code>"monto":760000</code>, no a <code>76000</code>) → rechazado por firma inválida.</li>
+</ol>
+<hr />
+<h2>3. Parte 3: infraestructura y arquitectura</h2>
+<p>Son respuestas escritas, no una función de la aplicación. Están en <code>docs/respuestas.md</code> (en el repositorio), sección «Parte 3»:</p>
+<ol>
+<li>Cómo desplegar la solución para todo el grupo.</li>
+<li>Respaldos.</li>
+<li>Odoo o desarrollo propio.</li>
+</ol>
+<hr />
+<h2>4. Parte 4: soporte técnico</h2>
+<p>También son respuestas escritas, con pasos breves y numerados. Están en <code>docs/respuestas.md</code> (en el repositorio), sección «Parte 4»:</p>
+<ol>
+<li>Alta de una persona nueva mañana en Lima.</li>
+<li>Computadora lenta en Quito que a veces no imprime.</li>
+<li>Contabilidad hizo clic en un enlace sospechoso y puso su contraseña.</li>
+</ol>
+<hr />
+<h2>5. Parte 5: explicación del código</h2>
+<p>Explicación con archivo y función reales; está en <code>docs/respuestas.md</code> (en el repositorio), sección «Parte 5»:</p>
+<ol>
+<li>Cómo se conecta el backend con la base de datos.</li>
+<li>Recorrido de un aviso de pago, incluida la verificación de la firma.</li>
+<li>Cómo se decide el estado de una factura.</li>
+<li>Uso de IA.</li>
+</ol>
+<p>Si el código cambia, esas referencias de líneas deben revisarse de nuevo.</p>
+<hr />
+<h2>6. Problemas frecuentes</h2>
+<table>
+<thead>
+<tr>
+<th>Síntoma</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>«Puerto en uso» al levantar</td>
+<td>Cambie <code>APP_PORT</code> en <code>.env</code> (p. ej. 8010) y vuelva a levantar.</td>
+</tr>
+<tr>
+<td>El panel dice «Not Found» en una ruta</td>
+<td>Abra la raíz <code>/</code>; las rutas de la API están en <code>/docs</code>.</td>
+</tr>
+<tr>
+<td>Un aviso válido responde 401</td>
+<td>La firma no coincide con los bytes exactos del cuerpo o la clave <code>WEBHOOK_SECRET</code> es distinta; no reformatee el JSON.</td>
+</tr>
+<tr>
+<td>Un aviso responde 409</td>
+<td>La transacción ya fue procesada; es el comportamiento esperado.</td>
+</tr>
+<tr>
+<td>Quiero repetir la demo desde cero</td>
+<td><code>docker compose down -v</code> y luego <code>docker compose up --build</code>.</td>
+</tr>
+<tr>
+<td><code>/conciliar/muestra</code> responde 404</td>
+<td>Faltan los archivos de la carpeta <code>samples/</code> en el servidor.</td>
+</tr>
+</tbody>
+</table></body></html>
