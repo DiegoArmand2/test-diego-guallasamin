@@ -123,4 +123,4 @@ Los números de línea corresponden al código entregado (rama `feat/002-avisos-
   - **Pruebas:** dos errores de las propias pruebas generadas (número de línea esperado y un override de dependencias en otra instancia de FastAPI) se corrigieron en la prueba, no en el código.
   - **Base:** se quitó un `CHECK (monto > 0)` de `factura` porque el dominio debe poder representar una factura con monto inválido y marcarla *Observada*.
   - **Entorno:** los puertos 8000 y 55432 estaban ocupados en la máquina de desarrollo; se hizo configurable `APP_PORT` y no se publica el puerto de la base.
-  - **Revisión:** se ejecutaron las pruebas (107, incluida concurrencia con la base real) y se verificó con `curl` en Docker; lo que no se verificó está en «Pendiente conocido» del README.
+  - **Revisión:** se ejecutaron las pruebas (113 definidas: 107 sin base y 6 de integración con la base real, incluida concurrencia) y se verificó con `curl` en Docker; lo que no se verificó está en «Pendiente conocido» del README.

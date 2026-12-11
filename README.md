@@ -14,7 +14,16 @@ Si el puerto 8000 está ocupado: `APP_PORT=8010 docker compose up --build`.
 
 ### Panel web
 
-Abra **http://localhost:8000** (o el puerto de `APP_PORT`). Es el panel de la aplicación: carga de `facturas.csv` y `pagos.csv` (o el botón «Usar archivos de muestra»), indicadores, estado de cada factura, totales por moneda, pagos sin factura, filas inválidas y exportación de `resultado.csv`. Más abajo muestra el flujo de verificación de un aviso y los avisos recibidos con su resultado y su asiento contable.
+Abra **http://localhost:8000** (o el puerto de `APP_PORT`). Tiene dos solapas:
+
+- **Parte 1 · Conciliación de cobros:** carga de `facturas.csv` y `pagos.csv` (o «Usar muestra»), descarga de los CSV de muestra, indicadores, totales por moneda, estado de cada factura, pagos sin factura, filas inválidas y exportación de `resultado.csv`.
+- **Parte 2 · Avisos de pago:** flujo de verificación, formulario «Enviar un aviso» (cuerpo + firma, con los Avisos 1 y 3 de muestra), avisos recibidos con su resultado y su asiento contable.
+
+El manual con capturas está en `/manual` (copia de [docs/manual-usuario.md](docs/manual-usuario.md)).
+
+### Aplicación publicada (opcional)
+
+Mismo `docker compose` en un VPS: http://31.97.253.21:8010 (manual en `/manual`). Es una instancia de demostración, sin autenticación y con la clave de prueba del enunciado; puede apagarse después de la evaluación.
 
 ### Parte 1: conciliar
 ```bash
@@ -87,6 +96,7 @@ Claude Code (Sonnet 5.5): estructura Spec Kit, implementación y pruebas de las 
 ## Pendiente conocido
 
 - Respaldos, despliegue y Odoo (Parte 3) y soporte (Parte 4) son respuestas escritas: no se montó nada de eso.
-- Sin autenticación de usuarios en la API (se describe en la Parte 3 como primer paso de producción).
+- Sin autenticación de usuarios en la API (se describe en la Parte 3 como primer paso de producción); la instancia publicada tampoco la tiene.
+- `app/api/manual.html` es una copia generada de `docs/manual-usuario.md`: si se edita el manual hay que regenerarla.
 - No se midió el rendimiento con 10 000 pagos (el diseño es O(n), sin medición).
 - Nota: `POST /conciliar` suma a los CSV los pagos que llegaron por aviso; el `resultado.csv` de la raíz se generó solo con los archivos del enunciado.
