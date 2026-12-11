@@ -17,6 +17,9 @@ docker compose up --build     # levanta la aplicación y PostgreSQL 16
 - Para empezar con la base vacía: `docker compose down -v` y volver a levantar.
 - Para apagar: `docker compose down` (los datos se conservan).
 
+
+![Panel al abrirlo: solapa Parte 1 sin resultados](img/01-parte1-inicio.png)
+
 El panel tiene dos solapas, una por cada parte de la aplicación, y enlaces arriba a la documentación de la API (`/docs`), al `resultado.csv` y al estado. También se puede abrir directamente `/#parte1` o `/#parte2`; con el teclado, las flechas ← y → cambian de solapa.
 
 ---
@@ -36,6 +39,13 @@ El panel tiene dos solapas, una por cada parte de la aplicación, y enlaces arri
    - **Pagos sin factura:** pagos cuya referencia no existe en las facturas.
    - **Filas inválidas:** archivo, línea y motivo de cada fila que no se pudo leer; no detienen la conciliación.
 3. Pulse **Exportar resultado.csv** para descargar el resultado (el archivo lo genera la aplicación).
+
+![Resultado de la conciliación con los archivos de muestra: indicadores, estados y totales por moneda](img/02-parte1-resultado.png)
+
+![Tabla «Estado de cada factura»](img/03-parte1-facturas.png)
+
+![Subsolapa «Pagos sin factura»](img/04-parte1-sin-factura.png)
+
 
 ### Cómo usarlo sin el panel
 
@@ -83,9 +93,23 @@ Un aviso es un `POST /avisos` con el JSON en el cuerpo y la firma en el encabeza
 
 ### Desde el panel (solapa «Parte 2 · Avisos de pago»)
 
+![Solapa Parte 2 antes de recibir avisos](img/05-parte2-inicio.png)
+
+
 1. En «Enviar un aviso», pulse **Cargar Aviso 1** (o **Cargar Aviso 3**) para rellenar el cuerpo y la firma de muestra; también puede pegar su propio JSON y su firma.
 2. Pulse **Enviar aviso**. Debajo aparece el código HTTP y la respuesta.
 3. La tabla «Avisos recibidos» y los contadores (aceptados, duplicados, rechazados) se actualizan solos. Un aviso aceptado muestra el asiento contable y el nuevo estado de la factura.
+
+![Aviso 1 cargado con su firma, listo para enviar](img/06-parte2-aviso-cargado.png)
+
+![Respuesta HTTP 200: aviso aceptado](img/07-parte2-aceptado.png)
+
+![Al enviarlo otra vez: HTTP 409, duplicado](img/08-parte2-duplicado.png)
+
+![Aviso 3: HTTP 401, firma inválida](img/09-parte2-rechazado.png)
+
+![Registro de avisos con su resultado y contadores](img/10-parte2-registro.png)
+
 
 ### Con curl
 

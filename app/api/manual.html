@@ -4,7 +4,7 @@
 <style>body{font-family:system-ui,sans-serif;max-width:60rem;margin:0 auto;padding:1.5rem;color:#1c2733;line-height:1.55}
 h1,h2,h3{color:#0f6b5c}table{border-collapse:collapse;width:100%;margin:.8rem 0}th,td{border:1px solid #d8dee8;padding:.4rem .6rem;text-align:left;vertical-align:top}
 th{background:#f1f4f8}pre{background:#0f1b2a;color:#d7e3f4;padding:.8rem;border-radius:8px;overflow-x:auto}code{background:#eef1f5;padding:.1rem .3rem;border-radius:4px}pre code{background:none;padding:0}
-a{color:#0f6b5c}nav{margin-bottom:1rem}</style></head>
+img{max-width:100%;border:1px solid #d8dee8;border-radius:8px;margin:.5rem 0}a{color:#0f6b5c}nav{margin-bottom:1rem}</style></head>
 <body><nav><a href="/">← Volver al panel</a></nav><h1>Manual de usuario: Conciliador de pagos Sudcorp</h1>
 <p>Este manual explica cómo usar la solución en cada una de las cinco partes de la prueba técnica.
 Las Partes 1 y 2 son la aplicación (se usa en el navegador o con <code>curl</code>); las Partes 3, 4 y 5 son respuestas escritas.</p>
@@ -19,6 +19,7 @@ docker compose up --build     # levanta la aplicación y PostgreSQL 16
 <li>Para empezar con la base vacía: <code>docker compose down -v</code> y volver a levantar.</li>
 <li>Para apagar: <code>docker compose down</code> (los datos se conservan).</li>
 </ul>
+<p><img alt="Panel al abrirlo: solapa Parte 1 sin resultados" src="/manual/img/01-parte1-inicio.png" /></p>
 <p>El panel tiene dos solapas, una por cada parte de la aplicación, y enlaces arriba a la documentación de la API (<code>/docs</code>), al <code>resultado.csv</code> y al estado. También se puede abrir directamente <code>/#parte1</code> o <code>/#parte2</code>; con el teclado, las flechas ← y → cambian de solapa.</p>
 <hr />
 <h2>1. Parte 1: conciliador de cobros</h2>
@@ -35,6 +36,9 @@ docker compose up --build     # levanta la aplicación y PostgreSQL 16
 <li><strong>Filas inválidas:</strong> archivo, línea y motivo de cada fila que no se pudo leer; no detienen la conciliación.</li>
 <li>Pulse <strong>Exportar resultado.csv</strong> para descargar el resultado (el archivo lo genera la aplicación).</li>
 </ol>
+<p><img alt="Resultado de la conciliación con los archivos de muestra: indicadores, estados y totales por moneda" src="/manual/img/02-parte1-resultado.png" /></p>
+<p><img alt="Tabla «Estado de cada factura»" src="/manual/img/03-parte1-facturas.png" /></p>
+<p><img alt="Subsolapa «Pagos sin factura»" src="/manual/img/04-parte1-sin-factura.png" /></p>
 <h3>Cómo usarlo sin el panel</h3>
 <pre><code class="language-bash">curl -F facturas=@samples/facturas.csv -F pagos=@samples/pagos.csv http://localhost:8000/conciliar
 curl http://localhost:8000/resultado.csv -o resultado.csv
@@ -92,11 +96,17 @@ curl http://localhost:8000/resultado.csv -o resultado.csv
 <h3>Cómo se envía un aviso</h3>
 <p>Un aviso es un <code>POST /avisos</code> con el JSON en el cuerpo y la firma en el encabezado <code>X-Firma</code>. La firma es <strong>HMAC-SHA256 en hexadecimal sobre los bytes exactos del cuerpo</strong>, con la clave configurada en la variable <code>WEBHOOK_SECRET</code>. Si el cuerpo cambia aunque sea un espacio, la firma deja de valer.</p>
 <h3>Desde el panel (solapa «Parte 2 · Avisos de pago»)</h3>
+<p><img alt="Solapa Parte 2 antes de recibir avisos" src="/manual/img/05-parte2-inicio.png" /></p>
 <ol>
 <li>En «Enviar un aviso», pulse <strong>Cargar Aviso 1</strong> (o <strong>Cargar Aviso 3</strong>) para rellenar el cuerpo y la firma de muestra; también puede pegar su propio JSON y su firma.</li>
 <li>Pulse <strong>Enviar aviso</strong>. Debajo aparece el código HTTP y la respuesta.</li>
 <li>La tabla «Avisos recibidos» y los contadores (aceptados, duplicados, rechazados) se actualizan solos. Un aviso aceptado muestra el asiento contable y el nuevo estado de la factura.</li>
 </ol>
+<p><img alt="Aviso 1 cargado con su firma, listo para enviar" src="/manual/img/06-parte2-aviso-cargado.png" /></p>
+<p><img alt="Respuesta HTTP 200: aviso aceptado" src="/manual/img/07-parte2-aceptado.png" /></p>
+<p><img alt="Al enviarlo otra vez: HTTP 409, duplicado" src="/manual/img/08-parte2-duplicado.png" /></p>
+<p><img alt="Aviso 3: HTTP 401, firma inválida" src="/manual/img/09-parte2-rechazado.png" /></p>
+<p><img alt="Registro de avisos con su resultado y contadores" src="/manual/img/10-parte2-registro.png" /></p>
 <h3>Con curl</h3>
 <pre><code class="language-bash">curl -X POST http://localhost:8000/avisos \
   -H &quot;X-Firma: &lt;hmac-sha256 hex del cuerpo&gt;&quot; \

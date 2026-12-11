@@ -105,6 +105,17 @@ def inicio():
     return PAGINA_INICIO
 
 
+IMAGENES_MANUAL = Path(__file__).resolve().parents[2] / "docs" / "img"
+
+
+@app.get("/manual/img/{nombre}", include_in_schema=False)
+def imagen_manual(nombre: str):
+    ruta = IMAGENES_MANUAL / nombre
+    if "/" in nombre or ruta.suffix != ".png" or not ruta.is_file():
+        raise HTTPException(404, "Imagen no disponible")
+    return Response(ruta.read_bytes(), media_type="image/png")
+
+
 @app.get("/manual", response_class=HTMLResponse, include_in_schema=False)
 def manual():
     return PAGINA_MANUAL
