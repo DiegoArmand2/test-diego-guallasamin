@@ -96,11 +96,18 @@ def _json(resultado: Resultado) -> dict:
 
 
 PAGINA_INICIO = (Path(__file__).parent / "panel.html").read_text(encoding="utf-8")
+# Copia en HTML de docs/manual-usuario.md; hay que regenerarla si el manual cambia.
+PAGINA_MANUAL = (Path(__file__).parent / "manual.html").read_text(encoding="utf-8")
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def inicio():
     return PAGINA_INICIO
+
+
+@app.get("/manual", response_class=HTMLResponse, include_in_schema=False)
+def manual():
+    return PAGINA_MANUAL
 
 
 def _conciliar_y_guardar(facturas_csv: bytes, pagos_csv: bytes, repo: Repositorio):
