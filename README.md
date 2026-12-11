@@ -1,6 +1,6 @@
 # Conciliador de pagos Sudcorp (prueba técnica)
 
-Conciliador de cobros + avisos de pago firmados + base de datos. Enunciado: [docs/enunciado.md](docs/enunciado.md).
+Conciliador de cobros + avisos de pago firmados + base de datos. Enunciado: [docs/enunciado.md](docs/enunciado.md). Manual de usuario: [docs/manual-usuario.md](docs/manual-usuario.md).
 
 ## Cómo ejecutarlo (menos de 10 minutos)
 
